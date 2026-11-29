@@ -3203,6 +3203,43 @@ describe('streamed boundary ranges', () => {
 			expect(clicks).to.deep.equal(['x']);
 		});
 
+		it('should hydrate the streamed content when the boundary renders again while it waits', async () => {
+			const { root } = loadingDoc(`<main><p>a</p>${pending(0)}<p>c</p></main>`);
+			const log = [];
+			let boundary;
+			act(() => {
+				hydrate(
+					<main>
+						<p>a</p>
+						<Suspense
+							ref={c => (boundary = c)}
+							fallback={<i id="fb0">fallback</i>}
+						>
+							<Leaf id="x" log={log} />
+						</Suspense>
+						<p>c</p>
+					</main>,
+					root
+				);
+			});
+			// e.g. a hot reload, which skips shouldComponentUpdate
+			act(() => {
+				boundary.forceUpdate();
+			});
+
+			let nodes;
+			await act(async () => {
+				nodes = deliver(root, 0, '<button id="x">x</button>');
+				await tick();
+			});
+
+			expect(root.innerHTML).to.equal(
+				'<main><p>a</p><button id="x">x</button><p>c</p></main>'
+			);
+			expect(root.querySelector('#x')).to.equal(nodes[0]);
+			expect(log).to.deep.equal(['x']);
+		});
+
 		it('should render on the client when the server gives up on the boundary', async () => {
 			const { root } = loadingDoc(`<main><p>a</p>${pending(0)}<p>c</p></main>`);
 			act(() => {

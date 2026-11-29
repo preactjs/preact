@@ -304,7 +304,10 @@ function createSuspense() {
 				// Wait for the chunk. The server script calls `__w` when it
 				// arrives, or when the document has loaded without it.
 				if (marker.ownerDocument.readyState == 'loading') {
-					throw new Promise(resolve => (marker.__w = resolve));
+					throw (
+						marker._promise ||
+						(marker._promise = new Promise(resolve => (marker.__w = resolve)))
+					);
 				}
 				// The document loaded without the chunk
 				marker.data = '$s!';
