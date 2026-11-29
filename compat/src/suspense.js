@@ -327,8 +327,8 @@ function createSuspense() {
 			this._renderCallbacks.push(() => {
 				if (this._excess && !(this._vnode._flags & MODE_SUSPENDED)) {
 					this._excess = null;
-					(this._end || marker).remove();
 					marker.remove();
+					(this._end || marker).remove();
 					if (fallback) this.forceUpdate();
 				}
 			});
