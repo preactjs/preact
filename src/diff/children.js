@@ -402,16 +402,18 @@ function insert(parentVNode, oldDom, parentDom, isMounting) {
 		if (node) {
 			let end = rangeEnd(node) || node,
 				next;
-			if (node == oldDom) return end.nextSibling;
-			if (oldDom && !oldDom.parentNode) {
-				oldDom = getDomSibling(parentVNode);
-				if (oldDom && !oldDom.parentNode) oldDom = NULL;
+			if (node != oldDom) {
+				if (oldDom && !oldDom.parentNode) {
+					oldDom = getDomSibling(parentVNode);
+					if (oldDom && !oldDom.parentNode) oldDom = NULL;
+				}
+				do {
+					next = node.nextSibling;
+					parentDom.insertBefore(node, oldDom || NULL);
+				} while (node != end && (node = next));
 			}
-			do {
-				next = node.nextSibling;
-				parentDom.insertBefore(node, oldDom || NULL);
-			} while (node != end && (node = next));
-			return oldDom;
+			// In place or moved, the cursor continues after the range
+			return end.nextSibling;
 		}
 
 		let children = parentVNode._children;
