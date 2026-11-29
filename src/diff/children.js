@@ -135,6 +135,10 @@ export function diffChildren(
 		if (childVNode._flags & INSERT_VNODE) {
 			oldDom = insert(childVNode, oldDom, parentDom, !oldVNode._original);
 
+			// Empty Fragments unmount their last child during diff, leaving
+			// insert() with a detached cursor. #5420
+			if (oldDom && !oldDom.parentNode) oldDom = result;
+
 			// When a matched VNode is physically moved via INSERT_VNODE, its old
 			// _dom pointer becomes a stale positional reference. Clear it so that
 			// getDomSibling (called from nested diffs) won't return this stale

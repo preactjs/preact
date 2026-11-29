@@ -3315,4 +3315,108 @@ describe('Fragment', () => {
 		rerender();
 		expect(scratch.innerHTML).to.equal('<p>I can count to 2</p>');
 	});
+
+	describe('keyed Fragment reordering with empty Fragments (#5420)', () => {
+		function F(k, n) {
+			return (
+				<Fragment key={k}>
+					{Array.from({ length: n }, (_, i) => (
+						<li>{`${k}.${i}`}</li>
+					))}
+				</Fragment>
+			);
+		}
+
+		function childText() {
+			return [...scratch.firstChild.childNodes]
+				.map(n => n.textContent)
+				.join(' ');
+		}
+
+		it('should place children of a swapped empty keyed Fragment before a trailing sibling', () => {
+			const view = list => (
+				<ul>
+					<b>H</b>
+					{list}
+					<b>F</b>
+				</ul>
+			);
+
+			render(view([F(1, 0), F(2, 1)]), scratch);
+			expect(childText()).to.equal('H 2.0 F');
+
+			render(view([F(2, 0), F(1, 1)]), scratch);
+			expect(childText()).to.equal('H 1.0 F');
+		});
+
+		it('should place children of reordered keyed Fragments before a trailing sibling with three items', () => {
+			const view = list => (
+				<ul>
+					<b>H</b>
+					{list}
+					<b>F</b>
+				</ul>
+			);
+
+			render(view([F(1, 0), F(2, 1), F(3, 1)]), scratch);
+			expect(childText()).to.equal('H 2.0 3.0 F');
+
+			render(view([F(3, 1), F(2, 0), F(1, 1)]), scratch);
+			expect(childText()).to.equal('H 3.0 1.0 F');
+		});
+
+		it('should keep placing new children of that Fragment before the trailing sibling until it moves', () => {
+			const view = list => (
+				<ul>
+					<b>H</b>
+					{list}
+					<b>F</b>
+				</ul>
+			);
+
+			render(view([F(1, 0), F(2, 1)]), scratch);
+			render(view([F(2, 0), F(1, 1)]), scratch);
+			expect(childText()).to.equal('H 1.0 F');
+
+			render(view([F(2, 0), F(1, 2)]), scratch);
+			expect(childText()).to.equal('H 1.0 1.1 F');
+
+			render(view([F(2, 0), F(1, 3)]), scratch);
+			expect(childText()).to.equal('H 1.0 1.1 1.2 F');
+
+			render(view([F(1, 3), F(2, 0)]), scratch);
+			expect(childText()).to.equal('H 1.0 1.1 1.2 F');
+		});
+
+		it('should reorder keyed Fragments without a trailing sibling', () => {
+			const view = list => (
+				<ul>
+					<b>H</b>
+					{list}
+				</ul>
+			);
+
+			render(view([F(1, 0), F(2, 1)]), scratch);
+			expect(childText()).to.equal('H 2.0');
+
+			render(view([F(2, 0), F(1, 1)]), scratch);
+			expect(childText()).to.equal('H 1.0');
+		});
+
+		it('should reorder two non-empty keyed Fragments before a trailing sibling', () => {
+			const view = list => (
+				<ul>
+					<b>H</b>
+					{list}
+					<b>F</b>
+				</ul>
+			);
+
+			render(view([F(1, 1), F(2, 1)]), scratch);
+			expect(childText()).to.equal('H 1.0 2.0 F');
+
+			render(view([F(2, 1), F(1, 1)]), scratch);
+			expect(childText()).to.equal('H 2.0 1.0 F');
+		});
+	});
 });
