@@ -383,21 +383,6 @@ function constructNewChildrenArray(
 }
 
 /**
- * A cursor a parked Suspense subtree detached can't be a reference node:
- * retry from the vnode tree, then give up and append.
- * @param {VNode} vnode
- * @param {PreactElement} oldDom
- * @returns {PreactElement}
- */
-function cursor(vnode, oldDom) {
-	if (oldDom && !oldDom.parentNode) {
-		oldDom = getDomSibling(vnode);
-		if (oldDom && !oldDom.parentNode) oldDom = NULL;
-	}
-	return oldDom;
-}
-
-/**
  * @param {VNode} parentVNode
  * @param {PreactElement} oldDom
  * @param {PreactElement} parentDom
@@ -418,7 +403,10 @@ function insert(parentVNode, oldDom, parentDom, isMounting) {
 			let end = rangeEnd(node) || node,
 				next;
 			if (node == oldDom) return end.nextSibling;
-			oldDom = cursor(parentVNode, oldDom);
+			if (oldDom && !oldDom.parentNode) {
+				oldDom = getDomSibling(parentVNode);
+				if (oldDom && !oldDom.parentNode) oldDom = NULL;
+			}
 			do {
 				next = node.nextSibling;
 				parentDom.insertBefore(node, oldDom || NULL);
@@ -443,7 +431,12 @@ function insert(parentVNode, oldDom, parentDom, isMounting) {
 
 		return oldDom;
 	} else {
-		oldDom = cursor(parentVNode, oldDom);
+		// A cursor a parked Suspense subtree detached can't be a reference node:
+		// retry from the vnode tree, then give up and append.
+		if (oldDom && !oldDom.parentNode) {
+			oldDom = getDomSibling(parentVNode);
+			if (oldDom && !oldDom.parentNode) oldDom = NULL;
+		}
 
 		// Comments (e.g. server `$s` markers) are never ours: a node right after
 		// them is already in place.

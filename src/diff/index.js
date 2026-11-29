@@ -480,18 +480,17 @@ export function diff(
 export function rangeEnd(start, nodes) {
 	if (start && start.nodeType == 8 && start.data.startsWith('$s')) {
 		// A pending `$s?id` range may hold streamed content that is cut off
-		// mid-range, so skip to its `/$s?id` closer instead of counting
+		// mid-range, so skip to its `/$s?id` closer instead of nesting
 		for (
-			let depth = 1, pending = start.data[2] == '?' && '/' + start.data;
+			let close = start.data[2] == '?' && '/' + start.data;
 			(start = start.nextSibling);
 		) {
 			if (start.nodeType == 8) {
-				if (pending ? start.data == pending : start.data.startsWith('/$s')) {
-					pending = 0;
-					if (!--depth) return start;
-				} else if (!pending && start.data.startsWith('$s')) {
-					depth++;
-					if (start.data[2] == '?') pending = '/' + start.data;
+				if (close ? start.data == close : start.data.startsWith('/$s'))
+					return start;
+				if (!close && start.data.startsWith('$s')) {
+					if (nodes) nodes.push(start);
+					if (!(start = rangeEnd(start, nodes))) return;
 				}
 			}
 			if (nodes) nodes.push(start);
