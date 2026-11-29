@@ -10,10 +10,6 @@ import {
 import { useId } from 'preact/hooks';
 import { assign } from './util';
 
-/** Core's `rangeEnd()`, passed in by `options._claim` */
-/** @type {(marker: Node) => Node} */
-let rangeEnd;
-
 function initSuspenseHooks() {
 	const oldCatchError = options._catchError;
 	options._catchError = (error, newVNode, oldVNode, errorInfo) => {
@@ -56,14 +52,14 @@ function initSuspenseHooks() {
 				marker;
 			// (skipping the `$s` markers renderToStringAsync adds)
 			for (
-				rangeEnd = end, i = i < 0 ? 0 : i;
+				i = i < 0 ? 0 : i;
 				(marker = nodes[i++]) === null ||
 				(marker && marker.nodeType > 6 && !/^\$s[=?!]/.test(marker.data));
 			);
 			if (marker && marker.nodeType == 8) {
 				range.push(
-					(marker = rangeEnd((component._excess = marker), range)) &&
-						marker.nextSibling
+					(marker = component._end =
+						end((component._excess = marker), range)) && marker.nextSibling
 				);
 				// Hide the range from the parent
 				nodes.fill(null, i - 1, i + range.length);
@@ -308,10 +304,7 @@ function createSuspense() {
 				// Wait for the chunk. The server script calls `__w` when it
 				// arrives, or when the document has loaded without it.
 				if (marker.ownerDocument.readyState == 'loading') {
-					throw (
-						marker._promise ||
-						(marker._promise = new Promise(resolve => (marker.__w = resolve)))
-					);
+					throw new Promise(resolve => (marker.__w = resolve));
 				}
 				// The document loaded without the chunk
 				marker.data = '$s!';
@@ -326,7 +319,7 @@ function createSuspense() {
 				const m = this._excess;
 				if (m && !(this._vnode._flags & MODE_SUSPENDED)) {
 					this._excess = null;
-					(rangeEnd(m) || m).remove();
+					(this._end || m).remove();
 					m.remove();
 					if (m.data[2] == '!') this.forceUpdate();
 				}
