@@ -11,6 +11,7 @@ import { useId } from 'preact/hooks';
 import { assign } from './util';
 
 /** Core's `rangeEnd()`, passed in by `options._claim` */
+/** @type {(marker: Node) => Node} */
 let rangeEnd;
 
 function initSuspenseHooks() {
@@ -19,10 +20,9 @@ function initSuspenseHooks() {
 		if (error && error.then) {
 			/** @type {import('./internal').Component} */
 			let component;
-			let vnode = newVNode;
 
 			// Start at the vnode that threw: a boundary waiting to hydrate suspends itself
-			for (; vnode; vnode = vnode._parent) {
+			for (let vnode = newVNode; vnode; vnode = vnode._parent) {
 				if ((component = vnode._component) && component._childDidSuspend) {
 					// Below a boundary that is hydrating its server range, the
 					// boundary suspends instead, so the range stays intact
@@ -85,22 +85,16 @@ function initSuspenseHooks() {
 }
 
 /** Detach a thrown away render from the server DOM it hydrated */
-function discard(vnode) {
+function discard(vnode, remove) {
 	if (vnode) {
 		// Portal DOM was created on the client
-		if (vnode.props._parentDom) removeDom(vnode);
+		remove = remove || vnode.props._parentDom;
 		if (vnode._component) vnode._component._parentDom = null;
-		else if (vnode._dom) vnode._dom._listeners = null;
-		if (vnode._children) vnode._children.some(discard);
-	}
-}
-
-/** Remove the DOM nodes a vnode rendered */
-function removeDom(vnode) {
-	if (vnode) {
-		if (typeof vnode.type == 'string') vnode._dom.remove();
-		else if (vnode._children) vnode._children.some(removeDom);
-		else if (vnode._dom) vnode._dom.remove();
+		else if (vnode._dom) {
+			vnode._dom._listeners = null;
+			if (remove) vnode._dom.remove();
+		}
+		if (vnode._children) vnode._children.some(child => discard(child, remove));
 	}
 }
 
@@ -238,7 +232,7 @@ function createSuspense() {
 		const originalParentDom = suspendingComponent._parentDom;
 		if (suspendingComponent != this) suspendingComponent._parentDom = null;
 		else {
-			suspendingVNode._children.some(discard);
+			suspendingVNode._children.some(child => discard(child));
 			suspendingVNode._children = [];
 		}
 
