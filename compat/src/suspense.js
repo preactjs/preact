@@ -301,12 +301,18 @@ function createSuspense() {
 			this._mask[1] = 0;
 
 			if (marker.data[2] == '?') {
-				// Wait for the chunk. The server script calls `__w` when it
-				// arrives, or when the document has loaded without it.
+				// Wait for the chunk: the server script calls `__w` when it arrives.
+				// If nothing does (the chunk was cut off, or no script reaches the
+				// range), the document finishing loading ends the wait.
 				if (marker.ownerDocument.readyState == 'loading') {
 					throw (
 						marker._promise ||
-						(marker._promise = new Promise(resolve => (marker.__w = resolve)))
+						(marker._promise = new Promise(resolve =>
+							marker.ownerDocument.addEventListener(
+								'DOMContentLoaded',
+								(marker.__w = resolve)
+							)
+						))
 					);
 				}
 				// The document loaded without the chunk

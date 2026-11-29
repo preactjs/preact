@@ -3332,6 +3332,79 @@ describe('streamed boundary ranges', () => {
 				'<main><p>a</p><b>client</b><p>c</p></main>'
 			);
 		});
+
+		it('should render on the client when the document loads and no script ends the wait', async () => {
+			// No inline script, or one that can't reach the range (another
+			// version's, or a range in a shadow root)
+			const { doc, root } = loadingDoc(
+				'<main><p>a</p><!--$s?0--><i>fallback</i><!--/$s?0--><p>c</p></main>'
+			);
+			act(() => {
+				hydrate(
+					<main>
+						<p>a</p>
+						<Suspense fallback={<i>fallback</i>}>
+							<b>client</b>
+						</Suspense>
+						<p>c</p>
+					</main>,
+					root
+				);
+			});
+			expect(root.innerHTML).to.contain('<i>fallback</i>');
+
+			await act(async () => {
+				const loaded = new Promise(resolve =>
+					doc.addEventListener('DOMContentLoaded', resolve)
+				);
+				doc.close();
+				await loaded;
+				await tick();
+			});
+			await act(async () => {
+				await tick();
+			});
+
+			expect(root.innerHTML).to.equal(
+				'<main><p>a</p><b>client</b><p>c</p></main>'
+			);
+		});
+
+		it('should render on the client when hydrating once parsed but before DOMContentLoaded', async () => {
+			// When a module script runs
+			const { doc, root } = loadingDoc(
+				'<main><p>a</p><!--$s?0--><i>fallback</i><!--/$s?0--><p>c</p></main>'
+			);
+			let html;
+			doc.addEventListener('readystatechange', () => {
+				if (doc.readyState != 'interactive') return;
+				hydrate(
+					<main>
+						<p>a</p>
+						<Suspense fallback={<i>fallback</i>}>
+							<b>client</b>
+						</Suspense>
+						<p>c</p>
+					</main>,
+					root
+				);
+				rerender();
+				html = root.innerHTML;
+			});
+			const loaded = new Promise(resolve =>
+				doc.addEventListener('DOMContentLoaded', resolve)
+			);
+			doc.close();
+			expect(html).to.equal('<main><p>a</p><b>client</b><p>c</p></main>');
+
+			await act(async () => {
+				await loaded;
+				await tick();
+			});
+			expect(root.innerHTML).to.equal(
+				'<main><p>a</p><b>client</b><p>c</p></main>'
+			);
+		});
 	});
 
 	describe('a parent renders again while the boundary waits', () => {
