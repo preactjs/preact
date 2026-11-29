@@ -57,10 +57,8 @@ function initSuspenseHooks() {
 				(marker && marker.nodeType > 6 && !/^\$s[=?!]/.test(marker.data));
 			);
 			if (marker && marker.nodeType == 8) {
-				range.push(
-					(marker = component._end =
-						end((component._excess = marker), range)) && marker.nextSibling
-				);
+				// and its closer: content that doesn't hydrate is inserted before it
+				range.push((component._end = end((component._excess = marker), range)));
 				// Hide the range from the parent
 				nodes.fill(null, i - 1, i + range.length);
 				return range;
@@ -218,9 +216,10 @@ function createSuspense() {
 		// A boundary waiting to hydrate suspends itself. Keep its _parentDom so
 		// onResolved knows it's mounted, and throw away its partial render.
 		const originalParentDom = suspendingComponent._parentDom;
-		if (suspendingComponent != this) suspendingComponent._parentDom = null;
-		else {
-			suspendingVNode._children.some(child => discard(child));
+		suspendingComponent._parentDom = null;
+		if (suspendingComponent == this) {
+			discard(suspendingVNode);
+			this._parentDom = originalParentDom;
 			suspendingVNode._children = [];
 		}
 
@@ -304,7 +303,8 @@ function createSuspense() {
 				// Wait for the chunk: the server script calls `__w` when it arrives.
 				// If nothing does (the chunk was cut off, or no script reaches the
 				// range), the document finishing loading ends the wait.
-				if (marker.ownerDocument.readyState == 'loading') {
+				// (readyState 'loading')
+				if (marker.ownerDocument.readyState[0] == 'l') {
 					throw (
 						marker._promise ||
 						(marker._promise = new Promise(resolve =>
@@ -325,12 +325,11 @@ function createSuspense() {
 			// Remove the markers once hydrated (render callbacks also run after
 			// an sCU bailout, while still suspended)
 			this._renderCallbacks.push(() => {
-				const m = this._excess;
-				if (m && !(this._vnode._flags & MODE_SUSPENDED)) {
+				if (this._excess && !(this._vnode._flags & MODE_SUSPENDED)) {
 					this._excess = null;
-					(this._end || m).remove();
-					m.remove();
-					if (m.data[2] == '!') this.forceUpdate();
+					(this._end || marker).remove();
+					marker.remove();
+					if (fallback) this.forceUpdate();
 				}
 			});
 		}

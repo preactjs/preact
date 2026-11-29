@@ -41,7 +41,7 @@ export interface Options extends preact.Options {
 	_skipEffects?: boolean;
 	/**
 	 * Claim a DOM range for a component about to hydrate. Returns the nodes in
-	 * the range followed by the node after it.
+	 * the range followed by its closing marker.
 	 */
 	_claim?(
 		component: Component,
