@@ -3474,11 +3474,9 @@ describe('streamed boundary ranges', () => {
 			act(() => {
 				hydrate(<App />, root);
 			});
-			const open = comment(root, '$s?0');
 			await act(async () => {
 				hide();
 			});
-			expect(open.__w).to.equal(0);
 			expect(root.lastChild.lastChild.textContent).to.equal('c');
 		});
 
@@ -3530,21 +3528,13 @@ describe('streamed boundary ranges', () => {
 			return { root, open, close, start, end };
 		}
 
+		// The whole range is gone, so a chunk that still arrives finds no target
 		function expectShell({ root, open, close, start, end }) {
-			expect(root.querySelector('i')).to.equal(null);
 			const main = root.firstChild;
-			expect([...main.childNodes]).to.deep.equal([
-				main.firstChild,
-				open,
-				start,
-				end,
-				close,
-				main.lastChild
-			]);
-			expect(open.data).to.equal('$s?0');
-			expect(close.data).to.equal('/$s?0');
-			expect(open.__w).to.equal(0);
-			expect(start.data).to.equal('');
+			expect(main.innerHTML).to.equal('<p>a</p><p>c</p>');
+			for (const node of [open, close, start, end]) {
+				expect(node.isConnected).to.equal(false);
+			}
 		}
 
 		it('should leave the markers and instructions of a pending boundary', async () => {
@@ -3825,10 +3815,8 @@ describe('streamed boundary ranges', () => {
 			expect(root.querySelectorAll('u').length).to.equal(1);
 			expect(root.querySelector('em')).to.equal(null);
 			expect(root.querySelectorAll('i').length).to.equal(0);
-			// The markers stay for the chunk's script, which drops the range
-			const open = comment(root, '$s?1');
-			expect(open).to.not.equal(undefined);
-			expect(open.__w).to.equal(0);
+			// Without its closing marker, the chunk's script finds no range
+			expect(comment(root, '/$s?1')).to.equal(undefined);
 		});
 	});
 

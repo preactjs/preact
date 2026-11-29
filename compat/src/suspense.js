@@ -98,20 +98,12 @@ function discard(vnode, remove) {
 	}
 }
 
-/** Copy a vnode, without a pending `$s?` marker its unmount would remove */
-function clone(vnode, tmp) {
-	vnode = assign({ constructor: VNODE_MARKER }, vnode);
-	if ((tmp = vnode._dom) && tmp.nodeType == 8 && tmp.data[2] == '?')
-		vnode._dom = null;
-	return vnode;
-}
-
 function detachedClone(vnode, detachedParent, parentDom) {
 	if (vnode) {
 		// A boundary waiting to hydrate has nothing to park: drop its server
 		// range and mount it again on reveal
 		if (vnode._flags & MODE_SUSPENDED && vnode._component._childDidSuspend) {
-			const copy = clone(vnode);
+			const copy = assign({ constructor: VNODE_MARKER }, vnode);
 			vnode._component = vnode._dom = null;
 			vnode._flags &= ~MODE_SUSPENDED;
 			return copy;
@@ -137,7 +129,7 @@ function detachedClone(vnode, detachedParent, parentDom) {
 		// reveal attaches them again.
 		if (typeof vnode.type == 'string') vnode._flags |= REF_DETACHED;
 
-		vnode = clone(vnode);
+		vnode = assign({ constructor: VNODE_MARKER }, vnode);
 		if (vnode._component != null) {
 			if (vnode._component._parentDom == parentDom) {
 				vnode._component._parentDom = detachedParent;
@@ -293,28 +285,6 @@ function createSuspense() {
 	Suspense.prototype.componentWillUnmount = function () {
 		this._suspenders = [];
 		if (this.state._suspended) this._vnode._children[0] = this.state._suspended;
-
-		// A pending boundary's chunk may still stream into its range: leave the
-		// markers for the server script to remove (`__w` is 0), and blank
-		// `<?start>` so no chunk targets it.
-		let marker = this._excess,
-			node,
-			end;
-		if (marker && marker.data[2] == '?') {
-			this._excess = null;
-			marker.__w = 0;
-			// Keep unmount from removing the marker
-			for (node = this._vnode; node && node._dom == marker; node = node._parent)
-				node._dom = null;
-			// Only when the closing marker is a sibling
-			end = rangeEnd(marker);
-			while (end && (node = marker.nextSibling) != end) {
-				if (node.nodeType == 7) {
-					node.data = '';
-					marker = node;
-				} else node.remove();
-			}
-		}
 	};
 
 	/**
