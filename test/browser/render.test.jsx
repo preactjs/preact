@@ -2415,6 +2415,45 @@ describe('render()', () => {
 		}
 	});
 
+	describe('reordering keyed Fragments that lose DOM (#5420)', () => {
+		const F = (key, items) => (
+			<Fragment key={key}>
+				{items.map(item => (
+					<li key={item}>{item}</li>
+				))}
+			</Fragment>
+		);
+
+		const App = ({ list }) => (
+			<ul>
+				<b>H</b>
+				{list}
+				<b>F</b>
+			</ul>
+		);
+
+		const html = items =>
+			`<ul><b>H</b>${items.map(item => `<li>${item}</li>`).join('')}<b>F</b></ul>`;
+
+		it('should insert before a trailing sibling when the moved Fragment empties', () => {
+			render(<App list={[F(1, []), F(2, ['a'])]} />, scratch);
+			render(<App list={[F(2, []), F(1, ['b'])]} />, scratch);
+			expect(scratch.innerHTML).to.equal(html(['b']));
+		});
+
+		it('should insert before a trailing sibling when the moved Fragment drops its first child', () => {
+			render(<App list={[F(1, []), F(2, ['a', 'b'])]} />, scratch);
+			render(<App list={[F(2, ['b']), F(1, ['c'])]} />, scratch);
+			expect(scratch.innerHTML).to.equal(html(['b', 'c']));
+		});
+
+		it('should insert before a trailing sibling when an earlier Fragment emptied in place', () => {
+			render(<App list={[F(1, ['a']), F(2, []), F(3, ['b'])]} />, scratch);
+			render(<App list={[F(2, []), F(3, []), F(1, ['c'])]} />, scratch);
+			expect(scratch.innerHTML).to.equal(html(['c']));
+		});
+	});
+
 	it('should work with document', () => {
 		document.textContent = '';
 		const App = () => (
