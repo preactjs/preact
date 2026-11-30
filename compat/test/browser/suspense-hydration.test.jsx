@@ -2073,6 +2073,7 @@ describe('suspense hydration', () => {
 
 		const other = document.createElement('div');
 		render(<App Inner={Id} />, other);
+		expect(ids(other)).to.deep.equal(['P0-0', 'P0-1-0', 'P0-2']);
 
 		render(<App Inner={Lazy} />, scratch);
 		await resolve(Id);
