@@ -134,7 +134,8 @@ export function diffChildren(
 		// may have unmounted that node.
 		if (
 			childVNode._flags & INSERT_VNODE &&
-			(!oldDom ||
+			(!childVNode._original ||
+				!oldDom ||
 				oldDom != oldVNode._dom ||
 				typeof childVNode.type != 'function')
 		) {
