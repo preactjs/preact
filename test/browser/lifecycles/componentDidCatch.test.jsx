@@ -1286,5 +1286,53 @@ describe('Lifecycle methods', () => {
 			expect(App.prototype.componentDidCatch).toHaveBeenCalledOnce();
 			expect(scratch.textContent).to.equal('Exampletest 1test 2test 3');
 		});
+
+		it('should keep a keyed child that moves and throws in place', () => {
+			let shouldThrow = false;
+
+			function Thrower() {
+				if (shouldThrow) throw new Error('test error');
+				return 'A';
+			}
+			const D = () => 'D';
+			const E = () => null;
+
+			class Boundary extends Component {
+				componentDidCatch() {
+					shouldThrow = false;
+					this.setState({});
+				}
+				render() {
+					return this.props.children;
+				}
+			}
+
+			render(
+				<Boundary>
+					<div>
+						<E key="e" />
+						<Thrower key="a" />
+					</div>
+				</Boundary>,
+				scratch
+			);
+			expect(scratch.textContent).to.equal('A');
+
+			shouldThrow = true;
+			render(
+				<Boundary>
+					<div>
+						<Thrower key="a" />
+						<D key="d" />
+						<E key="e" />
+					</div>
+				</Boundary>,
+				scratch
+			);
+			expect(scratch.textContent).to.equal('AD');
+
+			rerender();
+			expect(scratch.textContent).to.equal('AD');
+		});
 	});
 });
