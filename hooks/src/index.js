@@ -404,18 +404,15 @@ export function useErrorBoundary(cb) {
 export function useId() {
 	/** @type {import('./internal').IdHookState} */
 	const state = getHookState(11);
-	if (!state._value) {
-		// Grab either the root node or the nearest Suspense boundary. Both keep
-		// their mask on the component: their vnodes get replaced, it doesn't.
-		/** @type {import('./internal').VNode | import('./internal').Component} */
-		let root = currentComponent._vnode;
-		while (!(root._component || root)._mask && root._parent) {
-			root = root._parent;
-		}
-		root = root._component || root;
-
-		let mask = root._mask || (root._mask = [0, 0]);
-		state._value = 'P' + mask[0] + '-' + mask[1]++;
+	/** @type {import('./internal').VNode} */
+	let vnode = currentComponent._vnode;
+	// Ids come from the nearest Suspense boundary, else the root. Masks live on
+	// components, as their vnodes get replaced.
+	while (!state._value) {
+		const owner = vnode._component || vnode;
+		const mask = owner._mask || (!vnode._parent && (owner._mask = ['P0', 0]));
+		if (mask) state._value = mask[0] + '-' + mask[1]++;
+		vnode = vnode._parent;
 	}
 
 	return state._value;
