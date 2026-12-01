@@ -30,6 +30,18 @@ describe('serializeVNode', () => {
 		expect(serializeVNode(<div>Hello World</div>)).to.equal('<div>..</div>');
 	});
 
+	it('should serialize vnodes with a single element or number child', () => {
+		expect(
+			serializeVNode(
+				<div>
+					<span />
+				</div>
+			)
+		).to.equal('<div>..</div>');
+		expect(serializeVNode(<div>{42}</div>)).to.equal('<div>..</div>');
+		expect(serializeVNode(<div>{[]}</div>)).to.equal('<div />');
+	});
+
 	it('should serialize components', () => {
 		function Foo() {
 			return <div />;
