@@ -103,10 +103,16 @@ export function act(cb) {
 	}
 
 	if (isThenable(result)) {
-		return result.then(finish, err => {
-			finish();
-			throw err;
-		});
+		return result.then(
+			() => {
+				finish();
+				if (err) throw err;
+			},
+			e => {
+				finish();
+				throw e;
+			}
+		);
 	}
 
 	// nb. If the callback is synchronous, effects must be flushed before
