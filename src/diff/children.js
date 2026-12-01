@@ -130,21 +130,25 @@ export function diffChildren(
 
 		firstChildDom = firstChildDom || newDom;
 
-		if (childVNode._flags & INSERT_VNODE) {
+		// A component that starts at oldDom is already in place, and its diff
+		// may have unmounted that node.
+		if (
+			childVNode._flags & INSERT_VNODE &&
+			(!childVNode._original ||
+				!oldDom ||
+				oldDom != oldVNode._dom ||
+				typeof childVNode.type != 'function')
+		) {
 			oldDom = insert(childVNode, oldDom, parentDom, !oldVNode._original);
-
-			// When a matched VNode is physically moved via INSERT_VNODE, its old
-			// _dom pointer becomes a stale positional reference. Clear it so that
-			// getDomSibling (called from nested diffs) won't return this stale
-			// reference and mis-place subsequent DOM nodes. See #5065.
-			if (oldVNode._dom) {
-				oldVNode._dom = NULL;
-			}
 		} else if (typeof childVNode.type == 'function' && result !== UNDEFINED) {
 			oldDom = result;
 		} else if (newDom) {
 			oldDom = newDom.nextSibling;
 		}
+
+		// The _dom of a diffed old VNode is stale, it may have moved (#5065) or
+		// been unmounted (#5420), so hide it from getDomSibling.
+		if (oldVNode._parent) oldVNode._parent = oldVNode._dom = NULL;
 
 		// Clear placement and LIS flags; MATCHED only belongs to old vnodes.
 		childVNode._flags &= ~(INSERT_VNODE | LIS_CANDIDATE);
@@ -390,13 +394,14 @@ function insert(parentVNode, oldDom, parentDom, isMounting) {
 		let children = parentVNode._children;
 		if (children) {
 			for (let i = 0; i < children.length; i++) {
-				if (children[i]) {
+				const child = children[i];
+				if (child) {
 					// If we enter this code path on sCU bailout, where we copy
 					// oldVNode._children to newVNode._children, we need to update the old
 					// children's _parent pointer to point to the newVNode (parentVNode
 					// here).
-					children[i]._parent = parentVNode;
-					oldDom = insert(children[i], oldDom, parentDom, false);
+					child._parent = parentVNode;
+					oldDom = insert(child, oldDom, parentDom, false);
 				}
 			}
 		}

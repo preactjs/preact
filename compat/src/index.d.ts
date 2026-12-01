@@ -125,7 +125,7 @@ declare namespace React {
 	// React 18 hooks
 	export import useInsertionEffect = _hooks.useLayoutEffect;
 	export function useTransition(): [false, typeof startTransition];
-	export function useDeferredValue<T = any>(val: T): T;
+	export function useDeferredValue<T = any>(val: T, initialValue?: T): T;
 	export function useSyncExternalStore<T>(
 		subscribe: (flush: () => void) => () => void,
 		getSnapshot: () => T,
@@ -133,7 +133,7 @@ declare namespace React {
 	): T;
 	export function useEffectEvent<T extends Function>(cb: T): T;
 	// React 19 hooks
-	export function use<T>(resource: Promise<T> | _preact.Context<T>): T;
+	export function use<T>(resource: PromiseLike<T> | _preact.Context<T>): T;
 
 	// Preact Defaults
 	export import Context = _preact.Context;
@@ -166,10 +166,17 @@ declare namespace React {
 	export const version: string;
 	export function startTransition(cb: () => void): void;
 
+	export type DependencyList = ReadonlyArray<unknown>;
+	export type ReactPortal = _preact.VNode<any>;
+	export type NamedExoticComponent<P = {}> = _preact.FunctionComponent<P> & {
+		displayName?: string;
+	};
+	export import AriaRole = _preact.AriaRole;
+
 	// HTML
-	export interface HTMLAttributes<
-		T extends EventTarget
-	> extends _preact.HTMLAttributes<T> {}
+	export interface HTMLAttributes<T = Element> extends _preact.HTMLAttributes<
+		T & EventTarget
+	> {}
 	export interface HTMLProps<T extends EventTarget>
 		extends _preact.AllHTMLAttributes<T>, _preact.ClassAttributes<T> {}
 	export interface AllHTMLAttributes<
@@ -246,18 +253,32 @@ declare namespace React {
 
 	// Events
 	export import TargetedEvent = _preact.TargetedEvent;
+	export type SyntheticEvent<
+		T = Element,
+		E extends Event = Event
+	> = _preact.TargetedEvent<T & EventTarget, E>;
 	export import ChangeEvent = _preact.TargetedEvent;
 	export import ClipboardEvent = _preact.TargetedClipboardEvent;
 	export import CompositionEvent = _preact.TargetedCompositionEvent;
 	export import DragEvent = _preact.TargetedDragEvent;
-	export import PointerEvent = _preact.TargetedPointerEvent;
+	export type PointerEvent<T = Element> = _preact.TargetedPointerEvent<
+		T & EventTarget
+	>;
 	export import FocusEvent = _preact.TargetedFocusEvent;
 	export import FormEvent = _preact.TargetedEvent;
 	export import InvalidEvent = _preact.TargetedEvent;
-	export import KeyboardEvent = _preact.TargetedKeyboardEvent;
-	export import MouseEvent = _preact.TargetedMouseEvent;
-	export import TouchEvent = _preact.TargetedTouchEvent;
+	export type KeyboardEvent<T = Element> = _preact.TargetedKeyboardEvent<
+		T & EventTarget
+	>;
+	export type MouseEvent<T = Element> = _preact.TargetedMouseEvent<
+		T & EventTarget
+	>;
+	export import ToggleEvent = _preact.TargetedToggleEvent;
+	export type TouchEvent<T = Element> = _preact.TargetedTouchEvent<
+		T & EventTarget
+	>;
 	export import UIEvent = _preact.TargetedUIEvent;
+	export import WheelEvent = _preact.TargetedWheelEvent;
 	export import AnimationEvent = _preact.TargetedAnimationEvent;
 	export import TransitionEvent = _preact.TargetedTransitionEvent;
 
@@ -270,11 +291,15 @@ declare namespace React {
 	export import PointerEventHandler = _preact.PointerEventHandler;
 	export import FocusEventHandler = _preact.FocusEventHandler;
 	export import FormEventHandler = _preact.GenericEventHandler;
+	export import InputEventHandler = _preact.InputEventHandler;
 	export import InvalidEventHandler = _preact.GenericEventHandler;
 	export import KeyboardEventHandler = _preact.KeyboardEventHandler;
 	export import MouseEventHandler = _preact.MouseEventHandler;
+	export import SubmitEventHandler = _preact.SubmitEventHandler;
+	export import ToggleEventHandler = _preact.ToggleEventHandler;
 	export import TouchEventHandler = _preact.TouchEventHandler;
 	export import UIEventHandler = _preact.UIEventHandler;
+	export import WheelEventHandler = _preact.WheelEventHandler;
 	export import AnimationEventHandler = _preact.AnimationEventHandler;
 	export import TransitionEventHandler = _preact.TransitionEventHandler;
 
@@ -305,12 +330,14 @@ declare namespace React {
 		props?: any,
 		...children: _preact.ComponentChildren[]
 	) => _preact.VNode<any>;
-	export function isValidElement(element: any): element is _preact.VNode;
-	export function isElement(element: any): element is _preact.VNode;
+	export function isValidElement<P = any>(
+		element: any
+	): element is _preact.VNode<P>;
+	export function isElement<P = any>(element: any): element is _preact.VNode<P>;
 	export function isFragment(element: any): boolean;
 	export function isMemo(element: any): boolean;
 	export function findDOMNode(
-		component: _preact.Component | Element
+		component: _preact.Component | Element | null | undefined
 	): Element | null;
 
 	export abstract class PureComponent<
@@ -411,12 +438,12 @@ declare namespace React {
 
 	export const Children: {
 		map<T extends _preact.ComponentChild, R>(
-			children: T | T[],
+			children: T | readonly T[],
 			fn: (child: T, i: number) => R,
 			context?: any
 		): R[];
 		forEach<T extends _preact.ComponentChild>(
-			children: T | T[],
+			children: T | readonly T[],
 			fn: (child: T, i: number) => void,
 			context?: any
 		): void;
