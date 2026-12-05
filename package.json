@@ -1,7 +1,7 @@
 {
   "name": "preact",
   "amdName": "preact",
-  "version": "11.2.0",
+  "version": "11.3.0",
   "private": false,
   "publishConfig": {
     "access": "public",
