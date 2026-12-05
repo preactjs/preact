@@ -1,10 +1,11 @@
-import { diff, unmount, applyRef } from './index';
+import { diff, unmount, applyRef, rangeEnd } from './index';
 import { createVNode, Fragment } from '../create-element';
 import {
 	EMPTY_OBJ,
 	EMPTY_ARR,
 	INSERT_VNODE,
 	MATCHED,
+	MODE_SUSPENDED,
 	LIS_CANDIDATE,
 	REF_DETACHED,
 	UNDEFINED,
@@ -261,8 +262,13 @@ function constructNewChildrenArray(
 
 		// Here, we define isMounting for the purposes of the skew diffing
 		// algorithm. Nodes that are unsuspending are considered mounting and we detect
-		// this by checking if oldVNode._original == null
-		if (!oldVNode || !oldVNode._original) {
+		// this by checking if oldVNode._original == null, except for components
+		// still waiting to hydrate, which keep their server DOM.
+		if (
+			!oldVNode ||
+			(!oldVNode._original &&
+				!(oldVNode._flags & MODE_SUSPENDED && oldVNode._component._excess))
+		) {
 			if (!~matchingIndex) {
 				// When the array of children is growing we need to decrease the skew
 				// as we are adding a new element to the array.
@@ -391,6 +397,27 @@ function insert(parentVNode, oldDom, parentDom, isMounting) {
 		// Root children live in another container, they never move with the
 		// host tree and contribute nothing to the host insertion cursor.
 		if (parentVNode.props._parentDom) return oldDom;
+
+		// A component waiting to hydrate moves its whole server range
+		let node =
+			parentVNode._flags & MODE_SUSPENDED && parentVNode._component._excess;
+		if (node) {
+			let end = rangeEnd(node) || node,
+				next;
+			if (node != oldDom) {
+				if (oldDom && !oldDom.parentNode) {
+					oldDom = getDomSibling(parentVNode);
+					if (oldDom && !oldDom.parentNode) oldDom = NULL;
+				}
+				do {
+					next = node.nextSibling;
+					parentDom.insertBefore(node, oldDom || NULL);
+				} while (node != end && (node = next));
+			}
+			// In place or moved, the cursor continues after the range
+			return end.nextSibling;
+		}
+
 		let children = parentVNode._children;
 		if (children) {
 			for (let i = 0; i < children.length; i++) {
