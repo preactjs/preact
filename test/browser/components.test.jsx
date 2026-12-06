@@ -15,7 +15,7 @@ const h = createElement;
 function getAttributes(node) {
 	let attrs = {};
 	if (node.attributes) {
-		for (let i = node.attributes.length; i--; ) {
+		for (let i = node.attributes.length; i--;) {
 			attrs[node.attributes[i].name] = node.attributes[i].value;
 		}
 	}

@@ -457,7 +457,7 @@ export function diff(
  */
 function rangeEnd(start, nodes) {
 	if (start && start.nodeType == 8 && start.data.startsWith('$s')) {
-		for (let depth = 1; (start = start.nextSibling); ) {
+		for (let depth = 1; (start = start.nextSibling);) {
 			if (start.nodeType == 8) {
 				if (start.data.startsWith('$s')) depth++;
 				else if (start.data.startsWith('/$s') && !--depth) return start;
@@ -480,7 +480,7 @@ function markAsForce(vnode) {
  * @param {VNode} root
  */
 export function commitRoot(commitQueue, root, refQueue) {
-	for (let i = 0; i < refQueue.length; ) {
+	for (let i = 0; i < refQueue.length;) {
 		applyRef(refQueue[i++], refQueue[i++], refQueue[i++]);
 	}
 

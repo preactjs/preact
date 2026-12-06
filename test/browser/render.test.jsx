@@ -16,7 +16,7 @@ import { expect, vi } from 'vitest';
 
 function getAttributes(node) {
 	let attrs = {};
-	for (let i = node.attributes.length; i--; ) {
+	for (let i = node.attributes.length; i--;) {
 		attrs[node.attributes[i].name] = node.attributes[i].value;
 	}
 	return attrs;
