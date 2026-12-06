@@ -35,7 +35,7 @@ describe('debug with suspense', () => {
 			throw Promise.resolve();
 		}
 
-		expect(() => render(<Foo />, scratch)).to.throw;
+		expect(() => render(<Foo />, scratch)).to.throw();
 	});
 
 	it('should throw an error when using lazy and missing Suspense', () => {

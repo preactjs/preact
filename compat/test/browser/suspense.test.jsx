@@ -200,10 +200,10 @@ describe('suspense', () => {
 			rerender();
 
 			expect(scratch.innerHTML).to.contain('<div></div>');
-			expect(errorSpy).toHaveBeenCalledOnce;
+			expect(errorSpy).toHaveBeenCalledOnce();
 		};
 
-		resolve().then(assert).catch(assert);
+		return resolve().then(assert).catch(assert);
 	});
 
 	it('should reset hooks when a component subtree suspends during mount', async () => {

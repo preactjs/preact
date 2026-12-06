@@ -204,7 +204,7 @@
     "nano-staged": "^1.0.2",
     "npm-run-all2": "^9.1.0",
     "oxfmt": "^0.81.0",
-    "oxlint": "^1.8.0",
+    "oxlint": "^1.96.0",
     "playwright": "^1.54.1",
     "preact-render-to-string": "^6.8.2",
     "prop-types": "^15.8.1",
