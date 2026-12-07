@@ -534,7 +534,6 @@ describe('hydrate()', () => {
 
 		function App() {
 			throw Error();
-			return createElement('div', {}, 'Hello, World!');
 		}
 
 		hydrate(<Root />, scratch);
