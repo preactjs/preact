@@ -197,7 +197,7 @@
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "babel-plugin-transform-rename-properties": "0.1.0",
-    "chai": "^6.2.2",
+    "chai": "^6.3.0",
     "cross-env": "^10.1.0",
     "husky": "^9.1.7",
     "kolorist": "^1.8.0",
