@@ -210,7 +210,7 @@
     "prop-types": "^15.8.1",
     "rollup": "^4.62.2",
     "terser": "5.16.0",
-    "typescript": "5.1.6",
+    "typescript": "7.0.2",
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
