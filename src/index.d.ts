@@ -271,8 +271,21 @@ export interface ContainerNode {
 	removeChild(child: ContainerNode): ContainerNode;
 }
 
-export function render(vnode: ComponentChild, parent: ContainerNode): void;
-export function hydrate(vnode: ComponentChild, parent: ContainerNode): void;
+export interface RenderOptions {
+	/** Prefix for the ids `useId` generates, unique to each root on a page */
+	identifierPrefix?: string;
+}
+
+export function render(
+	vnode: ComponentChild,
+	parent: ContainerNode,
+	options?: RenderOptions
+): void;
+export function hydrate(
+	vnode: ComponentChild,
+	parent: ContainerNode,
+	options?: RenderOptions
+): void;
 export function createPortal(
 	vnode: ComponentChildren,
 	container: ContainerNode

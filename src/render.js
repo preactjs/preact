@@ -8,8 +8,9 @@ import { slice } from './util';
  * Render a Preact virtual node into a DOM element
  * @param {import('./internal').ComponentChild} vnode The virtual node to render
  * @param {import('./internal').PreactElement} parentDom The DOM element to render into
+ * @param {import('./index').RenderOptions} [opts] Options for this root
  */
-export function render(vnode, parentDom) {
+export function render(vnode, parentDom, opts) {
 	if (options._root) options._root(vnode, parentDom);
 
 	// https://github.com/preactjs/preact/issues/3794
@@ -29,6 +30,10 @@ export function render(vnode, parentDom) {
 	let oldVNode = isHydrating ? NULL : parentDom._children;
 
 	parentDom._children = createVNode(Fragment, { children: [vnode] });
+	// https://github.com/preactjs/preact/issues/3781
+	if (opts && opts.identifierPrefix) {
+		parentDom._children._mask = [opts.identifierPrefix + 'P0', 0];
+	}
 
 	// List of effects that need to be called after diffing.
 	let commitQueue = [],
@@ -65,13 +70,14 @@ export function render(vnode, parentDom) {
  * Update an existing DOM element with data from a Preact virtual node
  * @param {import('./internal').ComponentChild} vnode The virtual node to render
  * @param {import('./internal').PreactElement} parentDom The DOM element to update
+ * @param {import('./index').RenderOptions} [opts] The server render's options
  */
-export function hydrate(vnode, parentDom) {
+export function hydrate(vnode, parentDom, opts) {
 	// Only objects can carry the flag. Primitives (null, strings, numbers,
 	// booleans) render into the existing DOM the same way hydrating would.
 	if (vnode && typeof vnode == 'object') {
 		// @ts-expect-error
 		vnode._flags |= MODE_HYDRATE;
 	}
-	render(vnode, parentDom);
+	render(vnode, parentDom, opts);
 }

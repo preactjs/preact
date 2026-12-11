@@ -509,6 +509,46 @@ describe('useId', () => {
 		);
 	});
 
+	it('should start ids with their root identifierPrefix', () => {
+		const Id = () => <span>{useId()}</span>;
+		const a = scratch.appendChild(document.createElement('div'));
+		const b = scratch.appendChild(document.createElement('div'));
+
+		render(<Id />, a, { identifierPrefix: 'a-' });
+		render(<Id />, b, { identifierPrefix: 'b-' });
+		expect(scratch.innerHTML).to.equal(
+			'<div><span>a-P0-0</span></div><div><span>b-P0-0</span></div>'
+		);
+	});
+
+	it('should keep the identifierPrefix for components a later render mounts', () => {
+		const Id = () => <span>{useId()}</span>;
+		const Ids = ({ count }) =>
+			Array.from({ length: count }, (_, i) => <Id key={i} />);
+
+		render(<Ids count={1} />, scratch, { identifierPrefix: 'a-' });
+		render(<Ids count={2} />, scratch);
+		expect(scratch.innerHTML).to.equal(
+			'<span>a-P0-0</span><span>a-P0-1</span>'
+		);
+	});
+
+	it('should hydrate ids rendered with the same identifierPrefix', () => {
+		const Id = () => <span>{useId()}</span>;
+		const html = '<span>a-P0-0</span><span>a-P0-1</span>';
+
+		scratch.innerHTML = html;
+		hydrate(
+			<Fragment>
+				<Id />
+				<Id />
+			</Fragment>,
+			scratch,
+			{ identifierPrefix: 'a-' }
+		);
+		expect(scratch.innerHTML).to.equal(html);
+	});
+
 	it('should not crash for rendering null after a non-null render', () => {
 		const Id = () => {
 			const id = useId();
