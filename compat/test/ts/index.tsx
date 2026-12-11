@@ -54,7 +54,6 @@ React.Children.map([<div />], () => 'child', {});
 React.Children.forEach([<div />], () => {}, {});
 mappedChildren.length;
 
-
 // React-style attribute interfaces can be spread onto their element
 export function TextField(props: React.InputHTMLAttributes<HTMLInputElement>) {
 	return <input {...props} />;
@@ -67,4 +66,13 @@ export function Picture(props: React.ImgHTMLAttributes<HTMLImageElement>) {
 }
 export function Field(props: React.ComponentPropsWithoutRef<'input'>) {
 	return <input {...props} />;
+}
+
+// isValidElement and isElement narrow to an element like in React
+const maybeElement: React.ReactNode = <div title="x" />;
+if (React.isValidElement(maybeElement)) {
+	maybeElement.props;
+}
+if (React.isElement(maybeElement)) {
+	maybeElement.props;
 }

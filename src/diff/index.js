@@ -19,7 +19,7 @@ import {
 } from '../constants';
 import { Fragment } from '../create-element';
 import options from '../options';
-import { assign, isArray, removeNode, slice } from '../util';
+import { assign, removeNode, slice } from '../util';
 import { diffChildren } from './children';
 import { setProperty } from './props';
 
@@ -251,13 +251,13 @@ export function diff(
 
 			// Function components re-render until they stop calling setState
 			// during render (see #2553), class components render exactly once.
-			let renderHook = options._render,
-				count = isClassComponent ? 25 : 0;
+			const renderHook = options._render;
+			let remaining = isClassComponent ? 1 : 25;
 			do {
 				c._bits &= ~COMPONENT_DIRTY;
 				if (renderHook) renderHook(newVNode);
 				tmp = c.render(c.props, (c.state = c._nextState), c.context);
-			} while (c._bits & COMPONENT_DIRTY && ++count < 25);
+			} while (c._bits & COMPONENT_DIRTY && --remaining);
 
 			if (isClassComponent) {
 				EMPTY_ARR.push.apply(c._renderCallbacks, c._stateCallbacks);
@@ -312,12 +312,12 @@ export function diff(
 					oldVNode._children = NULL;
 				}
 
-				oldDom = oldVNode._children ? getDomSibling(oldVNode, 0) : NULL;
+				oldDom = oldVNode._children && getDomSibling(oldVNode, 0);
 			}
 
 			oldDom = diffChildren(
 				parentDom,
-				isArray(renderResult) ? renderResult : [renderResult],
+				renderResult,
 				newVNode,
 				oldVNode,
 				globalContext,
@@ -418,8 +418,14 @@ export function diff(
 			if (!newVNode._children) {
 				newVNode._children = oldVNode._children || [];
 			}
+			newVNode._children.some(vnode => {
+				if (vnode) vnode._parent = newVNode;
+			});
 
 			if (!(e && e.then)) markAsForce(newVNode);
+			if ((tmp = oldVNode._component) && tmp._vnode != newVNode) {
+				(newVNode._component = tmp)._vnode = newVNode;
+			}
 			options._catchError(e, newVNode, oldVNode);
 		}
 	} else {
@@ -451,7 +457,7 @@ export function diff(
  */
 function rangeEnd(start, nodes) {
 	if (start && start.nodeType == 8 && start.data.startsWith('$s')) {
-		for (let depth = 1; (start = start.nextSibling); ) {
+		for (let depth = 1; (start = start.nextSibling);) {
 			if (start.nodeType == 8) {
 				if (start.data.startsWith('$s')) depth++;
 				else if (start.data.startsWith('/$s') && !--depth) return start;
@@ -474,7 +480,7 @@ function markAsForce(vnode) {
  * @param {VNode} root
  */
 export function commitRoot(commitQueue, root, refQueue) {
-	for (let i = 0; i < refQueue.length; ) {
+	for (let i = 0; i < refQueue.length;) {
 		applyRef(refQueue[i++], refQueue[i++], refQueue[i++]);
 	}
 
@@ -681,7 +687,7 @@ function diffElementNodes(
 
 			diffChildren(
 				parentDom,
-				isArray(newChildren) ? newChildren : [newChildren],
+				newChildren,
 				newVNode,
 				oldVNode,
 				globalContext,
@@ -799,18 +805,19 @@ export function unmount(vnode, parentVNode, skipRemove) {
 
 	// A component that suspended while hydrating owns its range's markers,
 	// and its content too while still pending.
-	if (
-		!skipRemove &&
-		(r = vnode._component) &&
-		(r = r._excess) &&
-		(end = rangeEnd(r, (nodes = [])))
-	) {
-		if (r == vnode._dom) nodes.some(removeNode);
-		removeNode(end);
-		removeNode(r);
-	}
+	if (!skipRemove) {
+		if (
+			(r = vnode._component) &&
+			(r = r._excess) &&
+			(end = rangeEnd(r, (nodes = [])))
+		) {
+			if (r == vnode._dom) nodes.some(removeNode);
+			removeNode(end);
+			removeNode(r);
+		}
 
-	if (!skipRemove) removeNode(vnode._dom);
+		removeNode(vnode._dom);
+	}
 
 	vnode._dom = vnode._component = vnode._parent = NULL;
 }

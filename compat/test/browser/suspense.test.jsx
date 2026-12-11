@@ -200,10 +200,10 @@ describe('suspense', () => {
 			rerender();
 
 			expect(scratch.innerHTML).to.contain('<div></div>');
-			expect(errorSpy).toHaveBeenCalledOnce;
+			expect(errorSpy).toHaveBeenCalledOnce();
 		};
 
-		resolve().then(assert).catch(assert);
+		return resolve().then(assert).catch(assert);
 	});
 
 	it('should reset hooks when a component subtree suspends during mount', async () => {
@@ -1984,6 +1984,244 @@ describe('suspense', () => {
 		expect(scratch.innerHTML).to.equal(`<div>i: 2<div>Resolved</div></div>`);
 	});
 
+	[false, true].forEach(bailout => {
+		it(`should route errors from a parked child of a component that suspended on update${bailout ? ' after its boundary bailed out' : ''}`, async () => {
+			let resolve,
+				setValue,
+				updateLayout,
+				childThrows = false;
+			const promise = new Promise(r => (resolve = r));
+
+			function Child() {
+				const [value, set] = useState(0);
+				setValue = set;
+				if (childThrows) {
+					childThrows = false;
+					throw new Error('child');
+				}
+				return <span>{value}</span>;
+			}
+
+			function Suspender({ suspend }) {
+				if (suspend) throw promise;
+				return <Child />;
+			}
+
+			function Layout({ children }) {
+				const [, set] = useState(0);
+				updateLayout = () => set(v => v + 1);
+				return children;
+			}
+
+			const App = ({ suspend }) => (
+				<Catcher>
+					<Layout>
+						<Suspense fallback={<div>Suspended...</div>}>
+							<Suspender suspend={suspend} />
+						</Suspense>
+					</Layout>
+				</Catcher>
+			);
+
+			render(<App suspend={false} />, scratch);
+			expect(scratch.innerHTML).to.equal('<span>0</span>');
+
+			render(<App suspend={true} />, scratch);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div>Suspended...</div>');
+
+			if (bailout) {
+				updateLayout();
+				rerender();
+				updateLayout();
+				rerender();
+				expect(scratch.innerHTML).to.equal('<div>Suspended...</div>');
+			}
+
+			childThrows = true;
+			setValue(1);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div>Catcher did catch: child</div>');
+
+			resolve();
+			await promise;
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div>Catcher did catch: child</div>');
+		});
+	});
+
+	[false, true].forEach(innerBoundary => {
+		it(`should route errors from a parked child after its parent suspended on its own update (${innerBoundary ? 'inner' : 'outer'} boundary)`, () => {
+			let setValue,
+				forceSuspender,
+				childThrows = false,
+				suspend = false;
+			const promise = new Promise(() => {});
+
+			function Child() {
+				const [value, set] = useState(0);
+				setValue = set;
+				if (childThrows) {
+					childThrows = false;
+					throw new Error('child');
+				}
+				return <span>{value}</span>;
+			}
+
+			class Suspender extends Component {
+				render() {
+					forceSuspender = () => this.forceUpdate();
+					if (suspend) throw promise;
+					return <Child />;
+				}
+			}
+
+			const suspender = innerBoundary ? (
+				<Catcher>
+					<Suspender />
+				</Catcher>
+			) : (
+				<Suspender />
+			);
+			const boundary = (
+				<Suspense fallback={<div>Suspended...</div>}>{suspender}</Suspense>
+			);
+			render(innerBoundary ? boundary : <Catcher>{boundary}</Catcher>, scratch);
+			expect(scratch.innerHTML).to.equal('<span>0</span>');
+
+			suspend = true;
+			forceSuspender();
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div>Suspended...</div>');
+
+			const didCatch = vi.spyOn(Catcher.prototype, 'componentDidCatch');
+			childThrows = true;
+			setValue(1);
+			expect(() => rerender()).not.to.throw();
+			expect(didCatch).toHaveBeenCalledOnce();
+			expect(didCatch.mock.calls[0][0].message).to.equal('child');
+			if (!innerBoundary) {
+				expect(scratch.innerHTML).to.equal(
+					'<div>Catcher did catch: child</div>'
+				);
+			}
+			didCatch.mockRestore();
+		});
+	});
+
+	[
+		['changes its root element', v => (v ? <p>b</p> : <span>a</span>)],
+		['goes from null to DOM', v => (v ? <p>b</p> : null)]
+	].forEach(([name, view]) => {
+		it(`should keep DOM of a parked sibling that ${name} in the parked subtree`, async () => {
+			let resolve, setB, forceSuspender;
+			const promise = new Promise(r => (resolve = r));
+			let suspend = false;
+
+			class Suspender extends Component {
+				render() {
+					forceSuspender = () => this.forceUpdate();
+					if (suspend) throw promise;
+					return <i>s</i>;
+				}
+			}
+
+			function B() {
+				const [v, set] = useState(false);
+				setB = set;
+				return view(v);
+			}
+
+			render(
+				<div>
+					<Suspense fallback={<div>Suspended...</div>}>
+						<Suspender />
+						<B />
+					</Suspense>
+					<footer />
+				</div>,
+				scratch
+			);
+
+			suspend = true;
+			forceSuspender();
+			rerender();
+			expect(scratch.innerHTML).to.equal(
+				'<div><div>Suspended...</div><footer></footer></div>'
+			);
+
+			setB(true);
+			rerender();
+			expect(scratch.innerHTML).to.equal(
+				'<div><div>Suspended...</div><footer></footer></div>'
+			);
+
+			suspend = false;
+			resolve();
+			await promise;
+			rerender();
+			expect(scratch.innerHTML).to.equal(
+				'<div><i>s</i><p>b</p><footer></footer></div>'
+			);
+		});
+	});
+
+	it('should reveal a parked subtree after its boundary bailed out', async () => {
+		let resolve, updateLayout;
+		const promise = new Promise(r => (resolve = r));
+		let suspend = false;
+
+		function Suspender() {
+			if (suspend) throw promise;
+			return <span>content</span>;
+		}
+
+		function Layout({ children }) {
+			const [, set] = useState(0);
+			updateLayout = () => set(v => v + 1);
+			return children;
+		}
+
+		let forceSuspender;
+		class Wrapper extends Component {
+			render() {
+				forceSuspender = () => this.forceUpdate();
+				return <Suspender />;
+			}
+		}
+
+		render(
+			<Layout>
+				<Suspense fallback={<div>Suspended...</div>}>
+					<Wrapper />
+				</Suspense>
+			</Layout>,
+			scratch
+		);
+		expect(scratch.innerHTML).to.equal('<span>content</span>');
+
+		suspend = true;
+		forceSuspender();
+		rerender();
+		expect(scratch.innerHTML).to.equal('<div>Suspended...</div>');
+
+		updateLayout();
+		rerender();
+		expect(scratch.innerHTML).to.equal('<div>Suspended...</div>');
+
+		suspend = false;
+		resolve();
+		await promise;
+		rerender();
+		expect(scratch.innerHTML).to.equal('<span>content</span>');
+
+		updateLayout();
+		rerender();
+		forceSuspender();
+		rerender();
+		expect(scratch.innerHTML).to.equal('<span>content</span>');
+	});
+
 	it('should call componentWillUnmount on a suspended component', () => {
 		const cWUSpy = vi.fn();
 
@@ -3307,6 +3545,210 @@ describe('suspense', () => {
 			update();
 			rerender();
 			expect(portalRoot.innerHTML).to.equal('<i>1</i>');
+		});
+	});
+
+	describe('unmounting a suspender while a sibling is pending', () => {
+		let setShow, setOn, setKey;
+		const Box = ({ children }) => {
+			const [show, set] = useState(true);
+			setShow = set;
+			return <div>{show ? children : null}</div>;
+		};
+
+		it('should not re-render a resolved suspender unmounted before the boundary completes', async () => {
+			const [LazyA, resolveA] = createLazy();
+			const [LazyB, resolveB] = createLazy();
+			render(
+				<Suspense fallback={<i>…</i>}>
+					<Box>
+						<LazyA />
+					</Box>
+					<LazyB />
+				</Suspense>,
+				scratch
+			);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<i>…</i>');
+
+			await resolveA(() => <p>a</p>);
+			rerender();
+			setShow(false);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<i>…</i>');
+
+			await resolveB(() => <p>b</p>);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div></div><p>b</p>');
+		});
+
+		it('should not re-render a pending suspender unmounted before the boundary completes', async () => {
+			const [LazyA, resolveA] = createLazy();
+			const [LazyB, resolveB] = createLazy();
+			render(
+				<Suspense fallback={<i>…</i>}>
+					<Box>
+						<LazyA />
+					</Box>
+					<LazyB />
+				</Suspense>,
+				scratch
+			);
+			rerender();
+			setShow(false);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<i>…</i>');
+
+			await resolveB(() => <p>b</p>);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div></div><p>b</p>');
+
+			await resolveA(() => <p>a</p>);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div></div><p>b</p>');
+			setShow(true);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div><p>a</p></div><p>b</p>');
+		});
+
+		it('should complete the boundary when the last pending suspender unmounts', async () => {
+			const [LazyA, resolveA] = createLazy();
+			const [LazyB, resolveB] = createLazy();
+			render(
+				<Suspense fallback={<i>…</i>}>
+					<Box>
+						<LazyA />
+					</Box>
+					<LazyB />
+				</Suspense>,
+				scratch
+			);
+			rerender();
+			await resolveB(() => <p>b</p>);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<i>…</i>');
+			setShow(false);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div></div><p>b</p>');
+
+			await resolveA(() => <p>a</p>);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div></div><p>b</p>');
+		});
+
+		it('should not re-render an unmounted suspender when suspending on update', async () => {
+			const [LazyA, resolveA] = createLazy();
+			const [LazyB, resolveB] = createLazy();
+			const App = () => {
+				const [on, set] = useState(false);
+				setOn = set;
+				return (
+					<Suspense fallback={<i>…</i>}>
+						<Box>{on && <LazyA />}</Box>
+						{on && <LazyB />}
+					</Suspense>
+				);
+			};
+			render(<App />, scratch);
+			expect(scratch.innerHTML).to.equal('<div></div>');
+
+			setOn(true);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<i>…</i>');
+
+			await resolveA(() => <p>a</p>);
+			rerender();
+			setShow(false);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<i>…</i>');
+
+			await resolveB(() => <p>b</p>);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div></div><p>b</p>');
+		});
+
+		it('should not re-render a mounted component that re-suspended and was unmounted', async () => {
+			let suspendA = false,
+				suspendB = false,
+				resolveA,
+				resolveB,
+				setA,
+				setB;
+			const promiseA = new Promise(r => (resolveA = r));
+			const promiseB = new Promise(r => (resolveB = r));
+			const A = () => {
+				const [n, set] = useState(0);
+				setA = set;
+				if (suspendA) throw promiseA;
+				return <p>a{n}</p>;
+			};
+			const B = () => {
+				const [n, set] = useState(0);
+				setB = set;
+				if (suspendB) throw promiseB;
+				return <p>b{n}</p>;
+			};
+			render(
+				<Suspense fallback={<i>…</i>}>
+					<Box>
+						<A />
+					</Box>
+					<B />
+				</Suspense>,
+				scratch
+			);
+			expect(scratch.innerHTML).to.equal('<div><p>a0</p></div><p>b0</p>');
+
+			suspendA = suspendB = true;
+			setA(1);
+			setB(1);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<i>…</i>');
+
+			suspendA = false;
+			resolveA();
+			await promiseA;
+			rerender();
+			setShow(false);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<i>…</i>');
+
+			suspendB = false;
+			resolveB();
+			await promiseB;
+			rerender();
+			expect(scratch.innerHTML).to.equal('<div></div><p>b1</p>');
+		});
+
+		it('should render a new instance mounted in place of an unmounted suspender', async () => {
+			const [LazyA, resolveA] = createLazy();
+			const [LazyB, resolveB] = createLazy();
+			// Same DOM parent as its sibling: restoring suspenders that live in
+			// different DOM parents is a separate issue.
+			const Keyed = () => {
+				const [key, set] = useState(1);
+				setKey = set;
+				return <LazyA key={key} />;
+			};
+			render(
+				<Suspense fallback={<i>…</i>}>
+					<Keyed />
+					<LazyB />
+				</Suspense>,
+				scratch
+			);
+			rerender();
+			setKey(2);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<i>…</i>');
+
+			await resolveA(() => <p>a</p>);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<i>…</i>');
+
+			await resolveB(() => <p>b</p>);
+			rerender();
+			expect(scratch.innerHTML).to.equal('<p>a</p><p>b</p>');
 		});
 	});
 });

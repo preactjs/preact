@@ -694,6 +694,19 @@ describe('debug', () => {
 			expect(console.error).toHaveBeenCalledOnce();
 		});
 
+		it('should warn for deeply nesting illegal dom-nodes under a paragraph', () => {
+			const Paragraph = () => (
+				<p>
+					<b>
+						<h1>Hello world</h1>
+					</b>
+				</p>
+			);
+
+			render(<Paragraph />, scratch);
+			expect(console.error).toHaveBeenCalledOnce();
+		});
+
 		it('should warn for nesting illegal dom-nodes under a paragraph with a parent', () => {
 			const Paragraph = () => (
 				<div>
@@ -731,6 +744,76 @@ describe('debug', () => {
 		});
 	});
 
+	describe('foreign content under a paragraph', () => {
+		it('should not warn for a div inside foreignObject under a paragraph', () => {
+			render(
+				<p>
+					<svg>
+						<foreignObject>
+							<div>Hello</div>
+						</foreignObject>
+					</svg>
+				</p>,
+				scratch
+			);
+			expect(console.error).not.toHaveBeenCalled();
+		});
+
+		it('should not warn for a non-breakout tag inside SVG under a paragraph', () => {
+			render(
+				<p>
+					<svg>
+						<g>
+							<section>Hello</section>
+						</g>
+					</svg>
+				</p>,
+				scratch
+			);
+			expect(console.error).not.toHaveBeenCalled();
+		});
+
+		it('should warn for a div that breaks out of SVG under a paragraph', () => {
+			render(
+				<p>
+					<svg>
+						<div>Hello</div>
+					</svg>
+				</p>,
+				scratch
+			);
+			expect(console.error).toHaveBeenCalledOnce();
+		});
+
+		it('should warn for a div inside foreignObject without SVG under a paragraph', () => {
+			render(
+				<p>
+					<foreignObject>
+						<div>Hello</div>
+					</foreignObject>
+				</p>,
+				scratch
+			);
+			expect(console.error).toHaveBeenCalledOnce();
+		});
+	});
+
+	describe('foreign content under a button', () => {
+		it('should not warn for a button inside foreignObject under a button', () => {
+			render(
+				<button>
+					<svg>
+						<foreignObject>
+							<button>Hello</button>
+						</foreignObject>
+					</svg>
+				</button>,
+				scratch
+			);
+			expect(console.error).not.toHaveBeenCalled();
+		});
+	});
+
 	describe('button nesting', () => {
 		it('should not warn on a regular button', () => {
 			const Button = () => <button>Hello world</button>;
@@ -743,6 +826,19 @@ describe('debug', () => {
 			const Button = () => (
 				<button>
 					<button>Hello world</button>
+				</button>
+			);
+
+			render(<Button />, scratch);
+			expect(console.error).toHaveBeenCalledOnce();
+		});
+
+		it('should warn for deeply nesting illegal dom-nodes under a button', () => {
+			const Button = () => (
+				<button>
+					<div>
+						<button>Hello world</button>
+					</div>
 				</button>
 			);
 
@@ -794,6 +890,19 @@ describe('debug', () => {
 			expect(console.error).toHaveBeenCalledOnce();
 		});
 
+		it('should warn for deeply nesting illegal dom-nodes under an anchor', () => {
+			const Anchor = () => (
+				<a>
+					<div>
+						<a>Hello world</a>
+					</div>
+				</a>
+			);
+
+			render(<Anchor />, scratch);
+			expect(console.error).toHaveBeenCalledOnce();
+		});
+
 		it('should warn for nesting illegal dom-nodes under an anchor as func', () => {
 			const AnchorChild = ({ children }) => <a>{children}</a>;
 			const Anchor = () => (
@@ -816,6 +925,48 @@ describe('debug', () => {
 
 			render(<Anchor />, scratch);
 			expect(console.error).not.toHaveBeenCalled();
+		});
+
+		it('should not warn for an SVG anchor under an anchor', () => {
+			render(
+				<a href="#">
+					<svg>
+						<a href="#">
+							<text>Hello</text>
+						</a>
+					</svg>
+				</a>,
+				scratch
+			);
+			expect(console.error).not.toHaveBeenCalled();
+		});
+
+		it('should warn for an HTML anchor inside foreignObject under an anchor', () => {
+			render(
+				<a href="#">
+					<svg>
+						<foreignObject>
+							<a href="#">Hello</a>
+						</foreignObject>
+					</svg>
+				</a>,
+				scratch
+			);
+			expect(console.error).toHaveBeenCalledOnce();
+		});
+
+		it('should warn for an HTML anchor inside a MathML text element under an anchor', () => {
+			render(
+				<a href="#">
+					<math>
+						<mi>
+							<a href="#">x</a>
+						</mi>
+					</math>
+				</a>,
+				scratch
+			);
+			expect(console.error).toHaveBeenCalledOnce();
 		});
 	});
 

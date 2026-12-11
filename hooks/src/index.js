@@ -8,9 +8,6 @@ let currentIndex;
 /** @type {import('./internal').Component} */
 let currentComponent;
 
-/** @type {import('./internal').Component} */
-let previousComponent;
-
 /** @type {number} */
 let currentHook = 0;
 
@@ -20,8 +17,10 @@ let afterPaintEffects = [];
 /**
  * Passive (useEffect) hook states of unmounted components whose cleanup is
  * still pending. Deferred to the after-paint flush to match React, which runs
- * passive destroys after the commit has painted. Each state's `_passive` holds
- * the surviving component its errors should be routed to.
+ * passive destroys after the commit has painted, unless a rerender is queued
+ * before that (see #5410). A cleanup that throws in that earlier run stays
+ * here, rethrowing, for the paint flush to report. Each state's `_passive`
+ * holds the surviving component its errors should be routed to.
  * @type {Array<import('./internal').EffectHookState>}
  */
 let unmountCleanups = [];
@@ -29,12 +28,10 @@ let unmountCleanups = [];
 // Cast to use internal Options type
 const options = /** @type {import('./internal').Options} */ (_options);
 
-let oldBeforeDiff = options._diff;
 let oldBeforeRender = options._render;
 let oldAfterDiff = options.diffed;
 let oldCommit = options._commit;
 let oldBeforeUnmount = options.unmount;
-let oldRoot = options._root;
 
 // We take the minimum timeout for requestAnimationFrame to ensure that
 // the callback is invoked after the next frame. 35ms is based on a 30hz
@@ -42,35 +39,21 @@ let oldRoot = options._root;
 const RAF_TIMEOUT = 35;
 let prevRaf;
 
-/** @type {(vnode: import('./internal').VNode) => void} */
-options._diff = vnode => {
-	currentComponent = null;
-	if (oldBeforeDiff) oldBeforeDiff(vnode);
-};
-
-options._root = (vnode, parentDom) => {
-	if (vnode && parentDom._children && parentDom._children._mask) {
-		vnode._mask = parentDom._children._mask;
-	}
-
-	if (oldRoot) oldRoot(vnode, parentDom);
-};
+options._flushEffects = flushUnmountCleanups;
 
 /** @type {(vnode: import('./internal').VNode) => void} */
 options._render = vnode => {
 	if (oldBeforeRender) oldBeforeRender(vnode);
 
-	currentComponent = vnode._component;
-	currentIndex = 0;
-
-	const hooks = currentComponent.__hooks;
+	const component = vnode._component;
+	const hooks = component.__hooks;
 	if (hooks) {
-		if (previousComponent == currentComponent) {
-			currentComponent._renderCallbacks = [];
+		// Still current: the render loop is running this component again.
+		if (currentComponent == component) {
+			component._renderCallbacks = [];
 		} else {
 			hooks._pendingEffects.some(invokeCleanup);
 			hooks._pendingEffects.some(invokeEffect);
-			currentIndex = 0;
 		}
 		hooks._pendingEffects = [];
 
@@ -83,7 +66,10 @@ options._render = vnode => {
 			hookItem._pendingArgs = hookItem._nextValue = undefined;
 		});
 	}
-	previousComponent = currentComponent;
+
+	// Set last: an effect flushed above can render another root.
+	currentComponent = component;
+	currentIndex = 0;
 };
 
 /** @type {(vnode: import('./internal').VNode) => void} */
@@ -99,7 +85,7 @@ options.diffed = vnode => {
 			if (hookItem._pendingArgs) hookItem._args = hookItem._pendingArgs;
 		});
 	}
-	previousComponent = currentComponent = null;
+	currentComponent = null;
 };
 
 // TODO: Improve typing of commitQueue parameter
@@ -164,12 +150,12 @@ options.unmount = vnode => {
 };
 
 /**
- * Get a hook's state from the currentComponent
- * @param {number} index The index of the hook to get
+ * Get the state of the next hook of the currentComponent
  * @param {number} type The type of the hook to get
  * @returns {any}
  */
-function getHookState(index, type) {
+function getHookState(type) {
+	const index = currentIndex++;
 	if (options._hook) {
 		options._hook(currentComponent, index, currentHook || type);
 	}
@@ -187,11 +173,7 @@ function getHookState(index, type) {
 			_pendingEffects: []
 		});
 
-	if (index >= hooks._list.length) {
-		hooks._list.push({});
-	}
-
-	return hooks._list[index];
+	return hooks._list[index] || (hooks._list[index] = {});
 }
 
 /**
@@ -214,7 +196,7 @@ export function useState(initialState) {
  */
 export function useReducer(reducer, initialState, init) {
 	/** @type {import('./internal').ReducerHookState} */
-	const hookState = getHookState(currentIndex++, 2);
+	const hookState = getHookState(2);
 	hookState._reducer = reducer;
 	if (!hookState._component) {
 		hookState._value = [
@@ -236,41 +218,41 @@ export function useReducer(reducer, initialState, init) {
 		if (!currentComponent._hasScuFromHooks) {
 			currentComponent._hasScuFromHooks = true;
 			const prevScu = currentComponent.shouldComponentUpdate;
-
-			// This SCU has the purpose of bailing out after repeated updates
-			// to stateful hooks. We store the next value in `_nextValue[0]` and
-			// keep doing that for all state setters; if we have next states and
-			// all next states within a component end up being equal to their
-			// original state we are safe to bail out for this specific component.
-			currentComponent.shouldComponentUpdate = function (p, s, c) {
-				const hooks = this.__hooks;
-				if (!hooks) return true;
-
-				// We check whether we have components with a nextValue set that
-				// have values that aren't equal to one another this pushes
-				// us to update further down the tree
-				let updatedHook = false;
-				let shouldUpdate = this.props != p;
-				hooks._list.some(hookItem => {
-					if (hookItem._nextValue) {
-						updatedHook = true;
-						if (!ObjectIs(hookItem._value[0], hookItem._nextValue[0])) {
-							shouldUpdate = true;
-						}
-					}
-				});
-
-				if (prevScu) {
-					const result = prevScu.call(this, p, s, c);
-					return updatedHook ? result || shouldUpdate : result;
-				}
-
-				return !updatedHook || shouldUpdate;
-			};
+			currentComponent.shouldComponentUpdate = createHookScu(prevScu);
 		}
 	}
 
 	return hookState._value;
+}
+
+// Batched state updates can restore the original value. In that case we
+// can skip rendering when props and all pending hook states are unchanged.
+function createHookScu(prevScu) {
+	return function (p, s, c) {
+		const hooks = this.__hooks;
+		if (!hooks) return true;
+
+		// We check whether we have components with a nextValue set that
+		// have values that aren't equal to one another this pushes
+		// us to update further down the tree
+		let updatedHook = false;
+		let shouldUpdate = this.props != p;
+		hooks._list.some(hookItem => {
+			if (hookItem._nextValue) {
+				updatedHook = true;
+				if (!ObjectIs(hookItem._value[0], hookItem._nextValue[0])) {
+					shouldUpdate = true;
+				}
+			}
+		});
+
+		if (prevScu) {
+			const result = prevScu.call(this, p, s, c);
+			return updatedHook ? result || shouldUpdate : result;
+		}
+
+		return !updatedHook || shouldUpdate;
+	};
 }
 
 /**
@@ -280,7 +262,7 @@ export function useReducer(reducer, initialState, init) {
  */
 export function useEffect(callback, args) {
 	/** @type {import('./internal').EffectHookState} */
-	const state = getHookState(currentIndex++, 3);
+	const state = getHookState(3);
 	if (!options._skipEffects && argsChanged(state._args, args)) {
 		state._passive = true;
 		state._value = callback;
@@ -297,7 +279,7 @@ export function useEffect(callback, args) {
  */
 export function useLayoutEffect(callback, args) {
 	/** @type {import('./internal').EffectHookState} */
-	const state = getHookState(currentIndex++, 4);
+	const state = getHookState(4);
 	if (!options._skipEffects && argsChanged(state._args, args)) {
 		state._passive = false;
 		state._value = callback;
@@ -346,7 +328,7 @@ export function useImperativeHandle(ref, createHandle, args) {
  */
 export function useMemo(factory, args) {
 	/** @type {import('./internal').MemoHookState<T>} */
-	const state = getHookState(currentIndex++, 7);
+	const state = getHookState(7);
 	if (argsChanged(state._args, args)) {
 		state._value = factory();
 		state._args = args;
@@ -374,7 +356,7 @@ export function useContext(context) {
 	// `options._hook`. We need to do that in order to make
 	// the devtools aware of this hook.
 	/** @type {import('./internal').ContextHookState} */
-	const state = getHookState(currentIndex++, 9);
+	const state = getHookState(9);
 	// The devtools needs access to the context object to
 	// be able to pull of the default value when no provider
 	// is present in the tree.
@@ -406,7 +388,7 @@ export function useDebugValue(value, formatter) {
  */
 export function useErrorBoundary(cb) {
 	/** @type {import('./internal').ErrorBoundaryHookState} */
-	const state = getHookState(currentIndex++, 10);
+	const state = getHookState(10);
 	const errState = useState();
 	state._value = cb;
 	if (!currentComponent.componentDidCatch) {
@@ -421,20 +403,48 @@ export function useErrorBoundary(cb) {
 /** @type {() => string} */
 export function useId() {
 	/** @type {import('./internal').IdHookState} */
-	const state = getHookState(currentIndex++, 11);
-	if (!state._value) {
-		// Grab either the root node or the nearest async boundary node.
-		/** @type {import('./internal').VNode} */
-		let root = currentComponent._vnode;
-		while (!root._mask && root._parent) {
-			root = root._parent;
-		}
-
-		let mask = root._mask || (root._mask = [0, 0]);
-		state._value = 'P' + mask[0] + '-' + mask[1]++;
+	const state = getHookState(11);
+	/** @type {import('./internal').VNode} */
+	let vnode = currentComponent._vnode;
+	// Ids come from the nearest Suspense boundary, else the root. Masks live on
+	// components, as their vnodes get replaced.
+	while (!state._value) {
+		const owner = vnode._component || vnode;
+		const mask = owner._mask || (!vnode._parent && (owner._mask = ['P0', 0]));
+		if (mask) state._value = mask[0] + '-' + mask[1]++;
+		vnode = vnode._parent;
 	}
 
 	return state._value;
+}
+
+/**
+ * Unmounted components' passive cleanups run before any new passive effect,
+ * mirroring React running all destroys before any create.
+ * @param {number} [isPaint] Set by the paint flush. The render queue calls
+ * this without it, and leaves errors for the paint flush to report.
+ */
+function flushUnmountCleanups(isPaint) {
+	let state,
+		deferred = [];
+	while ((state = unmountCleanups.shift())) {
+		try {
+			invokeCleanup(state);
+		} catch (e) {
+			if (isPaint) {
+				state = /** @type {any} */ (state._passive);
+				options._catchError(e, { _parent: state && state._vnode });
+			} else {
+				// Rethrow from the paint flush, so the error is routed there
+				// rather than out of the render queue.
+				state._cleanup = () => {
+					throw e;
+				};
+				deferred.push(state);
+			}
+		}
+	}
+	unmountCleanups = deferred;
 }
 
 /**
@@ -445,16 +455,7 @@ function flushAfterPaintEffects() {
 	// The loop picks up components unmounted by an effect we just invoked, which
 	// don't necessarily schedule a flush of their own.
 	do {
-		// Unmounted components' passive cleanups run before any new passive
-		// effect, mirroring React running all destroys before any create.
-		while ((component = unmountCleanups.shift())) {
-			try {
-				invokeCleanup(component);
-			} catch (e) {
-				component = /** @type {any} */ (component._passive);
-				options._catchError(e, { _parent: component && component._vnode });
-			}
-		}
+		flushUnmountCleanups(1);
 
 		while ((component = afterPaintEffects.shift())) {
 			const hooks = component.__hooks;
@@ -490,11 +491,8 @@ function afterNextFrame(callback) {
 		setTimeout(callback);
 	};
 	const timeout = setTimeout(done, RAF_TIMEOUT);
-
-	let raf;
-	if (HAS_RAF) {
-		raf = requestAnimationFrame(done);
-	}
+	// `var`: a synchronous rAF makes `done` read it before it is assigned.
+	var raf = HAS_RAF && requestAnimationFrame(done);
 }
 
 // Note: if someone used options.debounceRendering = requestAnimationFrame,
@@ -517,16 +515,11 @@ function afterPaint(newQueueLength) {
  * @returns {void}
  */
 function invokeCleanup(hook) {
-	// A hook cleanup can introduce a call to render which creates a new root, this will call options.vnode
-	// and move the currentComponent away.
-	const comp = currentComponent;
 	let cleanup = hook._cleanup;
 	if (typeof cleanup == 'function') {
 		hook._cleanup = undefined;
 		cleanup();
 	}
-
-	currentComponent = comp;
 }
 
 /**
@@ -535,11 +528,7 @@ function invokeCleanup(hook) {
  * @returns {void}
  */
 function invokeEffect(hook) {
-	// A hook call can introduce a call to render which creates a new root, this will call options.vnode
-	// and move the currentComponent away.
-	const comp = currentComponent;
 	hook._cleanup = hook._value();
-	currentComponent = comp;
 }
 
 /**

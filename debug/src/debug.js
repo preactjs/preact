@@ -15,27 +15,104 @@ import { isNaN } from './util';
 
 const isWeakMapSupported = typeof WeakMap == 'function';
 
+const INTEGRATION_POINTS = new Set([
+	'foreignObject',
+	'desc',
+	'title',
+	'mi',
+	'mo',
+	'mn',
+	'ms',
+	'mtext'
+]);
+
+const BREAKOUT_ELEMENTS = new Set([
+	'b',
+	'big',
+	'blockquote',
+	'body',
+	'br',
+	'center',
+	'code',
+	'dd',
+	'div',
+	'dl',
+	'dt',
+	'em',
+	'embed',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'head',
+	'hr',
+	'i',
+	'img',
+	'li',
+	'listing',
+	'menu',
+	'meta',
+	'nobr',
+	'ol',
+	'p',
+	'pre',
+	'ruby',
+	's',
+	'small',
+	'span',
+	'strong',
+	'strike',
+	'sub',
+	'sup',
+	'table',
+	'tt',
+	'u',
+	'ul',
+	'var'
+]);
+
 /**
+ * Collects the HTML elements the parser would see below `vnode`. SVG and
+ * MathML elements are skipped, except tags that break out of foreign content.
  * @param {import('./internal').VNode} vnode
+ * @param {boolean} [throughScope] Continue past SVG/MathML integration points,
+ * which bound the scope the <p> and <button> checks rely on.
+ * @param {boolean} [foreign]
  * @returns {Array<string>}
  */
-function getDomChildren(vnode) {
-	let domChildren = [];
+function getDomDescendants(vnode, throughScope, foreign) {
+	let domDescendants = /** @type {string[]} */ ([]);
 
-	if (!vnode._children) return domChildren;
+	if (!vnode._children) return domDescendants;
 
 	vnode._children.forEach(child => {
-		if (child && typeof child.type === 'function') {
+		if (!child) return;
+		let childForeign = foreign;
+		if (typeof child.type === 'function') {
 			// Portal children are mounted into another DOM parent (v11 keeps
 			// them in the vnode tree), so they are not DOM children of `vnode`.
 			if (child.props._parentDom) return;
-			domChildren.push.apply(domChildren, getDomChildren(child));
-		} else if (child && typeof child.type === 'string') {
-			domChildren.push(child.type);
+		} else if (typeof child.type !== 'string') {
+			return;
+		} else if (!foreign) {
+			domDescendants.push(child.type);
+			childForeign = child.type === 'svg' || child.type === 'math';
+		} else if (BREAKOUT_ELEMENTS.has(child.type)) {
+			domDescendants.push(child.type);
+			childForeign = false;
+		} else if (INTEGRATION_POINTS.has(child.type)) {
+			if (!throughScope) return;
+			childForeign = false;
 		}
+		domDescendants.push.apply(
+			domDescendants,
+			getDomDescendants(child, throughScope, childForeign)
+		);
 	});
 
-	return domChildren;
+	return domDescendants;
 }
 
 /**
@@ -196,7 +273,7 @@ export function initDebug() {
 
 		let { type } = vnode;
 
-		hooksAllowed = true;
+		hooksAllowed = false;
 
 		if (type === undefined) {
 			throw new Error(
@@ -462,8 +539,8 @@ export function initDebug() {
 					);
 				}
 			} else if (type === 'p') {
-				let illegalDomChildrenTypes = getDomChildren(vnode).filter(childType =>
-					ILLEGAL_PARAGRAPH_CHILD_ELEMENTS.test(childType)
+				let illegalDomChildrenTypes = getDomDescendants(vnode).filter(
+					childType => ILLEGAL_PARAGRAPH_CHILD_ELEMENTS.has(childType)
 				);
 				if (illegalDomChildrenTypes.length) {
 					console.error(
@@ -475,7 +552,7 @@ export function initDebug() {
 					);
 				}
 			} else if (type === 'a' || type === 'button') {
-				if (getDomChildren(vnode).indexOf(type) !== -1) {
+				if (getDomDescendants(vnode, type === 'a').indexOf(type) !== -1) {
 					console.error(
 						`Improper nesting of interactive content. Your <${type}>` +
 							` should not have other ${type === 'a' ? 'anchor' : 'button'}` +
@@ -570,8 +647,39 @@ function isTableElement(type) {
 	);
 }
 
-const ILLEGAL_PARAGRAPH_CHILD_ELEMENTS =
-	/^(address|article|aside|blockquote|details|div|dl|fieldset|figcaption|figure|footer|form|h1|h2|h3|h4|h5|h6|header|hgroup|hr|main|menu|nav|ol|p|pre|search|section|table|ul)$/;
+const ILLEGAL_PARAGRAPH_CHILD_ELEMENTS = new Set([
+	'address',
+	'article',
+	'aside',
+	'blockquote',
+	'details',
+	'div',
+	'dl',
+	'fieldset',
+	'figcaption',
+	'figure',
+	'footer',
+	'form',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'header',
+	'hgroup',
+	'hr',
+	'main',
+	'menu',
+	'nav',
+	'ol',
+	'p',
+	'pre',
+	'search',
+	'section',
+	'table',
+	'ul'
+]);
 
 const forceUpdate = Component.prototype.forceUpdate;
 Component.prototype.forceUpdate = function (callback) {

@@ -6,6 +6,7 @@ import {
 	UNDEFINED,
 	VNODE_MARKER
 } from '../../src/constants';
+import { useId } from 'preact/hooks';
 import { assign } from './util';
 
 function initSuspenseHooks() {
@@ -153,7 +154,7 @@ function createSuspense() {
 
 		// Store and null _parentDom to prevent setState/forceUpdate from
 		// scheduling renders while suspended. Render would be a no-op anyway
-		// since renderComponent checks _parentDom, but this avoids queue churn.
+		// since process() checks _parentDom, but this avoids queue churn.
 		const originalParentDom = suspendingComponent._parentDom;
 		suspendingComponent._parentDom = null;
 
@@ -174,9 +175,13 @@ function createSuspense() {
 
 				let suspended;
 				while ((suspended = this._suspenders.pop())) {
-					// Restore _parentDom before forceUpdate so render can proceed
-					suspended._parentDom = originalParentDom;
-					suspended.forceUpdate();
+					// Skip suspenders unmounted meanwhile: unmount() nulls
+					// _globalContext, and a dead vnode can't be re-rendered.
+					if (suspended._globalContext) {
+						// Restore _parentDom before forceUpdate so render can proceed
+						suspended._parentDom = originalParentDom;
+						suspended.forceUpdate();
+					}
 				}
 			}
 		};
@@ -184,7 +189,7 @@ function createSuspense() {
 		/**
 		 * We do not set `suspended: true` during hydration because we want the actual markup
 		 * to remain on screen and hydrate it when the suspense actually gets resolved.
-		 * While in non-hydration cases the usual fallback -> component flow would occour.
+		 * While in non-hydration cases the usual fallback -> component flow would occur.
 		 */
 		if (
 			!this._pendingSuspensionCount++ &&
@@ -208,6 +213,10 @@ function createSuspense() {
 	 * @param {import('./internal').SuspenseState} state
 	 */
 	Suspense.prototype.render = function (props, state) {
+		// Ids inside a boundary come from its own counter, so they don't depend
+		// on when it resolves on the server or hydrates on the client.
+		this._mask || (this._mask = [useId(), 0]);
+
 		if (this._detachOnNextRender) {
 			// When the Suspense's _vnode was created by a call to createVNode
 			// (i.e. due to a setState further up in the tree)

@@ -23,9 +23,10 @@ export function _catchError(error, vnode, oldVNode, errorInfo) {
 		/** @type {number} */
 		handled;
 
-	for (; (vnode = vnode._parent); ) {
+	for (; (vnode = vnode._parent);) {
 		if (
 			(component = vnode._component) &&
+			(vnode = component._vnode) &&
 			!(component._bits & COMPONENT_PROCESSING_EXCEPTION)
 		) {
 			component._bits |= COMPONENT_FORCE;
