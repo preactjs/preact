@@ -407,10 +407,13 @@ export function useId() {
 	/** @type {import('./internal').VNode} */
 	let vnode = currentComponent._vnode;
 	// Ids come from the nearest Suspense boundary, else the root. Masks live on
-	// components, as their vnodes get replaced.
+	// components, as their vnodes get replaced. A root vnode's mask holds the
+	// identifierPrefix.
 	while (!state._value) {
 		const owner = vnode._component || vnode;
-		const mask = owner._mask || (!vnode._parent && (owner._mask = ['P0', 0]));
+		const mask =
+			owner._mask ||
+			(!vnode._parent && (owner._mask = vnode._mask || ['P0', 0]));
 		if (mask) state._value = mask[0] + '-' + mask[1]++;
 		vnode = vnode._parent;
 	}
