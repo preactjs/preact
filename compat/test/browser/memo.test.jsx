@@ -230,6 +230,26 @@ describe('memo()', () => {
 		);
 	});
 
+	it('should compare props with Object.is semantics', () => {
+		let spy = vi.fn();
+
+		function Foo(props) {
+			spy();
+			return <h1>{String(props.value)}</h1>;
+		}
+
+		let Memoized = memo(Foo);
+		render(<Memoized value={NaN} />, scratch);
+		render(<Memoized value={NaN} />, scratch);
+		expect(spy).toHaveBeenCalledOnce();
+
+		render(<Memoized value={-0} />, scratch);
+		expect(spy).toHaveBeenCalledTimes(2);
+
+		render(<Memoized value={0} />, scratch);
+		expect(spy).toHaveBeenCalledTimes(3);
+	});
+
 	it('should attach .type pointing to the original component', () => {
 		function Foo() {
 			return <div />;
