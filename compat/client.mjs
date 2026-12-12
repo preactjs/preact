@@ -1,10 +1,10 @@
 import { render, hydrate, unmountComponentAtNode } from 'preact/compat';
 
-export function createRoot(container, options) {
+export function createRoot(container) {
 	return {
 		// eslint-disable-next-line
 		render: function (children) {
-			render(children, container, undefined, options);
+			render(children, container);
 		},
 		// eslint-disable-next-line
 		unmount: function () {
@@ -13,9 +13,9 @@ export function createRoot(container, options) {
 	};
 }
 
-export function hydrateRoot(container, children, options) {
-	hydrate(children, container, undefined, options);
-	return createRoot(container, options);
+export function hydrateRoot(container, children) {
+	hydrate(children, container);
+	return createRoot(container);
 }
 
 export default {

@@ -123,24 +123,23 @@ Component.prototype.isReactComponent = true;
  * @param {import('./internal').VNode} vnode VNode tree to render
  * @param {import('./internal').PreactElement} parent DOM node to render vnode tree into
  * @param {() => void} [callback] Optional callback that will be called after rendering
- * @param {import('../../src/index').RenderOptions} [opts] Passed on by createRoot
  * @returns {import('./internal').Component | null} The root component reference or null
  */
-export function render(vnode, parent, callback, opts) {
+export function render(vnode, parent, callback) {
 	// React destroys any existing DOM nodes, see #1727
 	// ...but only on the first render, see #1828
 	if (parent._children == null) {
 		parent.textContent = '';
 	}
 
-	preactRender(vnode, parent, opts);
+	preactRender(vnode, parent);
 	if (typeof callback == 'function') callback();
 
 	return vnode ? vnode._component : null;
 }
 
-export function hydrate(vnode, parent, callback, opts) {
-	preactHydrate(vnode, parent, opts);
+export function hydrate(vnode, parent, callback) {
+	preactHydrate(vnode, parent);
 	if (typeof callback == 'function') callback();
 
 	return vnode ? vnode._component : null;

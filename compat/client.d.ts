@@ -1,15 +1,11 @@
 import * as preact from '../src/index';
 
-export function createRoot(
-	container: preact.ContainerNode,
-	options?: preact.RenderOptions
-): {
+export function createRoot(container: preact.ContainerNode): {
 	render(children: preact.ComponentChild): void;
 	unmount(): void;
 };
 
 export function hydrateRoot(
 	container: preact.ContainerNode,
-	children: preact.ComponentChild,
-	options?: preact.RenderOptions
+	children: preact.ComponentChild
 ): ReturnType<typeof createRoot>;
