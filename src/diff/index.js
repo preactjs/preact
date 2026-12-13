@@ -144,7 +144,7 @@ export function diff(
 				c._globalContext = globalContext;
 				c._bits |= COMPONENT_DIRTY;
 				c._renderCallbacks = [];
-				c._stateCallbacks = [];
+				c._stateCallbacks = NULL;
 			}
 
 			if (isClassComponent) {
@@ -218,8 +218,10 @@ export function diff(
 						if (vnode) vnode._parent = newVNode;
 					});
 
-					EMPTY_ARR.push.apply(c._renderCallbacks, c._stateCallbacks);
-					c._stateCallbacks = [];
+					if (c._stateCallbacks) {
+						EMPTY_ARR.push.apply(c._renderCallbacks, c._stateCallbacks);
+						c._stateCallbacks = NULL;
+					}
 
 					if (c._renderCallbacks.length) {
 						commitQueue.push(c);
@@ -259,9 +261,9 @@ export function diff(
 				tmp = c.render(c.props, (c.state = c._nextState), c.context);
 			} while (c._bits & COMPONENT_DIRTY && --remaining);
 
-			if (isClassComponent) {
+			if (isClassComponent && c._stateCallbacks) {
 				EMPTY_ARR.push.apply(c._renderCallbacks, c._stateCallbacks);
-				c._stateCallbacks = [];
+				c._stateCallbacks = NULL;
 			}
 
 			// Handle setState called in render, see #2553
