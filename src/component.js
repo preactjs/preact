@@ -53,7 +53,7 @@ BaseComponent.prototype.setState = function (update, callback) {
 
 	if (this._vnode) {
 		if (callback) {
-			this._stateCallbacks.push(callback);
+			(this._stateCallbacks || (this._stateCallbacks = [])).push(callback);
 		}
 		enqueueRender(this);
 	}

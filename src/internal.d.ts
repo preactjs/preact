@@ -170,7 +170,7 @@ export interface Component<P = {}, S = {}> extends Omit<
 
 	_excess?: PreactElement;
 	_renderCallbacks: Array<() => void>; // Only class components
-	_stateCallbacks: Array<() => void>; // Only class components
+	_stateCallbacks: Array<() => void> | null; // Only class components
 	_globalContext?: any;
 	_vnode?: VNode<P> | null;
 	_nextState?: S | null; // Only class components

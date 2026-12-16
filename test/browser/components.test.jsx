@@ -154,6 +154,31 @@ describe('Components', () => {
 			expect(spy).not.toHaveBeenCalled();
 		});
 
+		it('drains batched callbacks once across a bailout and a nested update', () => {
+			const calls = [];
+			let instance;
+			class Counter extends Component {
+				shouldComponentUpdate(_, state) {
+					return state.n !== 2;
+				}
+				render() {
+					instance = this;
+					return <i>{this.state.n}</i>;
+				}
+			}
+			render(<Counter />, scratch);
+			instance.setState({ n: 1 }, () => {
+				calls.push('first');
+				instance.setState({ n: 3 }, () => calls.push('nested'));
+			});
+			instance.setState({ n: 2 }, () => calls.push('second'));
+			rerender();
+			instance.setState({ n: 4 });
+			rerender();
+			expect(calls).to.deep.equal(['first', 'second', 'nested']);
+			expect(scratch.textContent).to.equal('4');
+		});
+
 		it('should accurately call nested setState callbacks', () => {
 			let states = [];
 			let finalState;
