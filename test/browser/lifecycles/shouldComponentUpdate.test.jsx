@@ -139,6 +139,38 @@ describe('Lifecycle methods', () => {
 			expect(reads).to.equal(0);
 		});
 
+		it('should not rescan empty siblings on bailout or unmount', () => {
+			class Empty extends Component {
+				shouldComponentUpdate() {
+					return false;
+				}
+				render() {
+					return null;
+				}
+			}
+
+			const list = () => Array.from({ length: 64 }, () => <Empty />);
+			render(<div>{list()}</div>, scratch);
+
+			// A scan from each empty child would read the last slot 64 times.
+			function countLastReads(next) {
+				const parent = scratch._children._children[0];
+				const last = String(parent._children.length - 1);
+				let reads = 0;
+				parent._children = new Proxy(parent._children, {
+					get(target, key) {
+						if (key === last) reads++;
+						return target[key];
+					}
+				});
+				render(<div>{next}</div>, scratch);
+				expect(reads).to.be.lessThan(10);
+			}
+
+			countLastReads(list());
+			countLastReads(null);
+		});
+
 		it('should reorder non-updating text children', () => {
 			const rows = [
 				{ id: '1', a: 5, b: 100 },
