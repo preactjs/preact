@@ -114,6 +114,31 @@ describe('hydrate()', () => {
 		expect(onClickSpy).toHaveBeenCalledOnce();
 	});
 
+	it('should reuse skipped DOM nodes after matching a later sibling', () => {
+		scratch.innerHTML = '<p>start<!-- c -->text<i></i><b></b><i></i></p>';
+		const text = scratch.firstChild.childNodes[2];
+		const [first, bold, last] = scratch.firstChild.children;
+		const Bold = () => <b />;
+
+		hydrate(
+			<p>
+				start
+				<Bold />
+				text
+				<i />
+				<i />
+			</p>,
+			scratch
+		);
+
+		expect(scratch.innerHTML).to.equal('<p>start<b></b>text<i></i><i></i></p>');
+		expect(bold.nextSibling).to.equal(text);
+		const children = scratch.firstChild.children;
+		expect(children[0]).to.equal(bold);
+		expect(children[1]).to.equal(first);
+		expect(children[2]).to.equal(last);
+	});
+
 	it('should skip comment nodes between dom nodes', () => {
 		scratch.innerHTML = '<p><i>0</i><!-- c --><b>1</b></p>';
 		hydrate(

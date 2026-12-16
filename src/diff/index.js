@@ -509,7 +509,7 @@ export function commitRoot(commitQueue, root, refQueue) {
  * @param {VNode} oldVNode The old virtual node
  * @param {object} globalContext The current context object
  * @param {string} namespace Current namespace of the DOM node (HTML, SVG, or MathML)
- * @param {Array<PreactElement>} excessDomChildren
+ * @param {Array<PreactElement> & { _index?: number }} excessDomChildren
  * @param {Array<Component>} commitQueue List of components which have callbacks
  * to invoke in commitRoot
  * @param {boolean} isHydrating Whether or not we are in hydration
@@ -552,22 +552,21 @@ function diffElementNodes(
 	else if (!namespace) namespace = XHTML_NAMESPACE;
 
 	if (excessDomChildren) {
-		for (i = 0; i < excessDomChildren.length; i++) {
+		// Components and fragments share this array. Resume at the first
+		// candidate so a later sibling can still claim a node we skip.
+		let skipped;
+		for (i = excessDomChildren._index || 0; i < excessDomChildren.length; i++) {
 			value = excessDomChildren[i];
 
-			// if newVNode matches an element in excessDomChildren or the `dom`
-			// argument matches an element in excessDomChildren, remove it from
-			// excessDomChildren so it isn't later removed in diffChildren.
-			// `localName` is only present on elements, so it doubles as the
-			// element check for the non-text branch.
-			if (
-				value &&
-				(nodeType ? value.localName == nodeType : value.nodeType == 3)
-			) {
+			// Leave comments in the array for Suspense markers and cleanup.
+			if (!value || value.nodeType == 8) continue;
+			if (!skipped) excessDomChildren._index = i;
+			if (nodeType ? value.localName == nodeType : value.nodeType == 3) {
 				dom = value;
 				excessDomChildren[i] = NULL;
 				break;
 			}
+			skipped = 1;
 		}
 	}
 
