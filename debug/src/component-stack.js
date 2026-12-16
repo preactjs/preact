@@ -85,9 +85,8 @@ function isPossibleOwner(vnode) {
  */
 export function getOwnerStack(vnode) {
 	const stack = [vnode];
-	let next = vnode;
-	while ((next = ownerMap.get(next)) != null) {
-		stack.push(next);
+	for (let owner = ownerMap.get(vnode); owner; owner = owner.parent) {
+		stack.push(owner);
 	}
 
 	return stack.reduce((acc, owner) => {
@@ -155,7 +154,7 @@ export function setupComponentStack() {
 			restore(
 				level,
 				+(renderStack[level[0]] == vnode),
-				+(ownerStack[level[1]] == vnode)
+				+(ownerStack[level[1]]?.vnode == vnode)
 			);
 		}
 		try {
@@ -171,16 +170,21 @@ export function setupComponentStack() {
 	};
 
 	options.vnode = vnode => {
-		ownerMap.set(
-			vnode,
-			ownerStack.length > 0 ? ownerStack[ownerStack.length - 1] : null
-		);
+		const owner = ownerStack[ownerStack.length - 1];
+		if (owner) ownerMap.set(vnode, owner.frame);
 		if (oldVNode) oldVNode(vnode);
 	};
 
 	options._render = vnode => {
 		if (isPossibleOwner(vnode)) {
-			ownerStack.push(vnode);
+			ownerStack.push({
+				vnode,
+				frame: {
+					type: vnode.type,
+					__source: vnode.__source,
+					parent: ownerMap.get(vnode)
+				}
+			});
 		}
 
 		if (oldRender) oldRender(vnode);
