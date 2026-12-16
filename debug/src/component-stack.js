@@ -44,8 +44,6 @@ let renderStack = [];
  */
 let ownerStack = [];
 
-// Children can outlive a render. Keep only the stack frames they share,
-// since a reference to the owner vnode would retain its entire subtree.
 const ownerMap = new WeakMap();
 
 /**
