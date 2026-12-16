@@ -731,7 +731,7 @@ export function serializeVNode(vnode) {
 
 	let children = props.children;
 	return `<${name}${attrs}${
-		children && children.length ? '>..</' + name + '>' : ' />'
+		children && children.length !== 0 ? '>..</' + name + '>' : ' />'
 	}`;
 }
 
