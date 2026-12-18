@@ -1,4 +1,4 @@
-import { setupRerender } from 'preact/test-utils';
+import { setupRerender, act } from 'preact/test-utils';
 import React, {
 	createElement,
 	hydrate,
@@ -7,7 +7,10 @@ import React, {
 	Suspense,
 	use,
 	memo,
+	useEffect,
 	useId,
+	useLayoutEffect,
+	useRef,
 	useState,
 	useSyncExternalStore,
 	createPortal
@@ -2079,6 +2082,42 @@ describe('suspense hydration', () => {
 		await resolve(Id);
 		rerender();
 		expect(ids(scratch)).to.deep.equal(ids(other));
+	});
+
+	it('should not run the effects of a render that suspended while hydrating', async () => {
+		let resolve, resolved;
+		const promise = new Promise(r => (resolve = r)).then(
+			() => (resolved = true)
+		);
+		const log = [];
+		function Suspender() {
+			const ref = useRef(null);
+			useLayoutEffect(() => {
+				log.push('layout ' + !!ref.current);
+			}, []);
+			useEffect(() => {
+				log.push('effect ' + !!ref.current);
+			}, []);
+			if (!resolved) throw promise;
+			return <p ref={ref}>a</p>;
+		}
+
+		scratch.innerHTML = '<p>a</p>';
+		act(() => {
+			hydrate(
+				<Suspense fallback={null}>
+					<Suspender />
+				</Suspense>,
+				scratch
+			);
+		});
+		expect(log).to.deep.equal([]);
+
+		await act(async () => {
+			resolve();
+			await promise;
+		});
+		expect(log).to.deep.equal(['layout true', 'effect true']);
 	});
 });
 
