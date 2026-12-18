@@ -239,6 +239,46 @@ describe('suspense', () => {
 		expect(initializations).to.equal(2);
 	});
 
+	it('should not run the effects of a render that suspended during mount', async () => {
+		let resolve;
+		let resolved = false;
+		const promise = new Promise(r => {
+			resolve = () => {
+				resolved = true;
+				r();
+				return promise;
+			};
+		});
+		const log = [];
+
+		function App() {
+			const ref = useRef(null);
+			useLayoutEffect(() => {
+				log.push('layout ' + !!ref.current);
+			}, []);
+			useEffect(() => {
+				log.push('effect ' + !!ref.current);
+			}, []);
+			if (!resolved) throw promise;
+			return <p ref={ref}>a</p>;
+		}
+
+		act(() => {
+			render(
+				<Suspense fallback="loading">
+					<App />
+				</Suspense>,
+				scratch
+			);
+		});
+		expect(scratch.textContent).to.equal('loading');
+		expect(log).to.deep.equal([]);
+
+		await act(() => resolve());
+		expect(scratch.innerHTML).to.equal('<p>a</p>');
+		expect(log).to.deep.equal(['layout true', 'effect true']);
+	});
+
 	it('should preserve hooks of mounted components', () => {
 		/** @type {(v) => void} */
 		let set;
