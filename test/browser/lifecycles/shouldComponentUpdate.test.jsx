@@ -152,7 +152,6 @@ describe('Lifecycle methods', () => {
 			const list = () => Array.from({ length: 64 }, () => <Empty />);
 			render(<div>{list()}</div>, scratch);
 
-			// A scan from each empty child would read the last slot 64 times.
 			function countLastReads(next) {
 				const parent = scratch._children._children[0];
 				const last = String(parent._children.length - 1);
