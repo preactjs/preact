@@ -552,14 +552,12 @@ function diffElementNodes(
 	else if (!namespace) namespace = XHTML_NAMESPACE;
 
 	if (excessDomChildren) {
-		// Components and fragments share this array. Resume at the first
-		// candidate so a later sibling can still claim a node we skip.
 		let skipped;
 		for (i = excessDomChildren._index || 0; i < excessDomChildren.length; i++) {
 			value = excessDomChildren[i];
 
-			// Leave comments in the array for Suspense markers and cleanup.
 			if (!value || value.nodeType == 8) continue;
+			// A later sibling may match a skipped node.
 			if (!skipped) excessDomChildren._index = i;
 			if (nodeType ? value.localName == nodeType : value.nodeType == 3) {
 				dom = value;
