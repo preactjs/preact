@@ -35,14 +35,22 @@ function createVNode(type, props, key, isStaticChildren, __source, __self) {
 		ref,
 		i;
 
-	if ('ref' in normalizedProps && typeof type != 'function') {
+	// A key can be spread into props (`<div {...props} />`), the compiler only
+	// lifts literal `key={…}` attributes into the key argument. Like
+	// `createElement`, such a key becomes the vnode key instead of staying a
+	// prop, and it wins over the key argument, matching React's jsx runtime.
+	const keyInProps = 'key' in props;
+	if (keyInProps && props.key !== undefined) key = props.key;
+
+	if (keyInProps || ('ref' in props && typeof type != 'function')) {
 		normalizedProps = {};
 		for (i in props) {
-			if (i == 'ref') {
+			if (i == 'key') continue;
+			if (i == 'ref' && typeof type != 'function') {
 				ref = props[i];
-			} else {
-				normalizedProps[i] = props[i];
+				continue;
 			}
+			normalizedProps[i] = props[i];
 		}
 	}
 

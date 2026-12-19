@@ -1,4 +1,4 @@
-import { Component, createElement, options } from 'preact';
+import { Component, createElement, options, render } from 'preact';
 import {
 	jsx,
 	jsxs,
@@ -71,6 +71,62 @@ describe('Babel jsx/jsxDEV', () => {
 	it('should add keys', () => {
 		const vnode = jsx('div', null, 'foo');
 		expect(vnode.key).to.equal('foo');
+	});
+
+	it('should honor a key passed inside props', () => {
+		const vnode = jsx('div', { key: 'foo', id: 'bar' });
+		expect(vnode.key).to.equal('foo');
+		expect(vnode.props).to.deep.equal({ id: 'bar' });
+	});
+
+	it('should let a key inside props win over the key argument', () => {
+		const vnode = jsx('div', { key: 'foo' }, 'bar');
+		expect(vnode.key).to.equal('foo');
+		expect(vnode.props).to.deep.equal({});
+	});
+
+	it('should keep an undefined key inside props out of the vnode key', () => {
+		const vnode = jsx('div', { key: undefined, id: 'bar' }, 'foo');
+		expect(vnode.key).to.equal('foo');
+		expect(vnode.props).to.deep.equal({ id: 'bar' });
+	});
+
+	it('should honor a key inside props together with a ref', () => {
+		const refFn = () => {};
+		const vnode = jsx('div', { key: 'foo', ref: refFn });
+		expect(vnode.key).to.equal('foo');
+		expect(vnode.ref).to.equal(refFn);
+		expect(vnode.props).to.deep.equal({});
+	});
+
+	it('should keep ref in props for components when a key is present', () => {
+		function Comp() {}
+		const vnode = jsx(Comp, { key: 'foo', ref: 'r', id: 'bar' });
+		expect(vnode.key).to.equal('foo');
+		expect(vnode.props).to.deep.equal({ ref: 'r', id: 'bar' });
+	});
+
+	it('should use a key inside props to match children on reorder', () => {
+		const renderList = propsList =>
+			render(
+				jsx('ul', { children: propsList.map(p => jsx('li', p)) }),
+				scratch
+			);
+
+		renderList([
+			{ children: 'a', key: 'x' },
+			{ children: 'b', key: 'y' }
+		]);
+		const first = scratch.querySelectorAll('li')[0];
+
+		renderList([
+			{ children: 'b', key: 'y' },
+			{ children: 'a', key: 'x' }
+		]);
+
+		// The node holding 'a' must be moved into second place, not replaced
+		expect(scratch.querySelectorAll('li')[1]).to.equal(first);
+		expect(scratch.textContent).to.equal('ba');
 	});
 
 	it('should set __source and __self', () => {
