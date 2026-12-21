@@ -39,8 +39,6 @@ let eventClock = 0;
  * @param {string} namespace Whether or not this DOM node is an SVG node or not
  */
 export function setProperty(dom, name, value, oldValue, namespace) {
-	let useCapture;
-
 	if (name == 'style') {
 		if (typeof value == 'string') {
 			dom.style.cssText = value;
@@ -65,37 +63,13 @@ export function setProperty(dom, name, value, oldValue, namespace) {
 				}
 			}
 		}
-	}
-	// Benchmark for comparison: https://esbench.com/bench/574c954bdb965b9a00965ac6
-	else if (name[0] == 'o' && name[1] == 'n') {
-		if (typeof value != 'function') value = NULL;
-
-		// Handlers are keyed by prop name and every prop name gets its own proxy,
-		// so swapping one (e.g. an inline arrow function on every render) is a
-		// single store. The event name is only derived to attach or remove it.
-		(dom._listeners || (dom._listeners = {}))[name] = value;
-
-		if (!value || typeof oldValue != 'function') {
-			const proxy =
-				eventProxies[name] || (eventProxies[name] = createEventProxy(name));
-			// The attach time belongs to the listener, not to the handler: one
-			// function can back several listeners that were attached at different
-			// times.
-			(dom._attached || (dom._attached = {}))[name] = eventClock;
-			useCapture = name != (name = name.replace(CAPTURE_REGEX, '$1'));
-
-			// Infer correct casing for DOM built-in events: `onClick` -> `click`.
-			// Only names starting with an uppercase letter are lowercased, so
-			// camelCase custom events keep their casing: `onionChange` -> `ionChange`.
-			name = name.slice(2);
-			if (name[0] < 'a') name = name.toLowerCase();
-
-			if (value) {
-				dom.addEventListener(name, proxy, useCapture);
-			} else {
-				dom.removeEventListener(name, proxy, useCapture);
-			}
+	} else if (name[0] == 'o' && name[1] == 'n') {
+		let update = eventListeners[name];
+		if (!update) {
+			if (typeof value != 'function') return;
+			update = eventListeners[name] = createEventListener(name);
 		}
+		update(dom, value);
 	} else {
 		if (namespace == SVG_NAMESPACE) {
 			// Normalize incorrect prop usage for SVG:
@@ -141,34 +115,37 @@ export function setProperty(dom, name, value, oldValue, namespace) {
 	}
 }
 
-/**
- * Create an event proxy function.
- * @param {string} name The prop name the handler is stored under.
- * @private
- */
-function createEventProxy(name) {
-	/**
-	 * Proxy an event to hooked event handlers
-	 * @param {import('../internal').PreactEvent} e The event object from the browser
-	 * @private
-	 */
-	return function (e) {
-		let eventHandler = this._listeners;
-		if (eventHandler) {
-			eventHandler = eventHandler[name];
-			if (e[EVENT_DISPATCHED] == NULL) {
-				e[EVENT_DISPATCHED] = eventClock++;
+const eventListeners = {};
 
-				// When `e[EVENT_DISPATCHED]` is smaller than the time when the targeted event
-				// listener was attached we know we have bubbled up to an element that was added
-				// during patching the DOM.
-			} else if (e[EVENT_DISPATCHED] < this._attached[name]) {
-				return;
+function createEventListener(name) {
+	const slot = Symbol();
+	const attached = Symbol();
+	const useCapture = name != (name = name.replace(CAPTURE_REGEX, '$1'));
+
+	// Preserve the casing of custom events like onionChange → ionChange.
+	name = name.slice(2);
+	if (name[0] < 'a') name = name.toLowerCase();
+
+	/** @param {import('../internal').PreactEvent} e */
+	function proxy(e) {
+		if (e[EVENT_DISPATCHED] == NULL) e[EVENT_DISPATCHED] = eventClock++;
+		if (e[EVENT_DISPATCHED] >= this[attached]) {
+			const handler = this[slot];
+			return handler(options.event ? options.event(e) : e);
+		}
+	}
+
+	return (dom, value) => {
+		const previous = dom[slot];
+		if (typeof value == 'function') {
+			dom[slot] = value;
+			if (!previous) {
+				dom[attached] = eventClock;
+				dom.addEventListener(name, proxy, useCapture);
 			}
-			return eventHandler(options.event ? options.event(e) : e);
+		} else if (previous) {
+			dom.removeEventListener(name, proxy, useCapture);
+			dom[slot] = NULL;
 		}
 	};
 }
-
-/** @type {Record<string, (e: Event) => any>} */
-const eventProxies = {};
