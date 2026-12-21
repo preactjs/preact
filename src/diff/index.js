@@ -613,11 +613,10 @@ function diffElementNodes(
 			if (nodeType == 'textarea' && newProps.defaultValue != NULL) {
 				excessDomChildren = NULL;
 			} else {
-				// A named form control can shadow firstChild.
 				value = parentDom.firstChild;
 				excessDomChildren = !value
 					? []
-					: nodeType == 'form' || value.nextSibling
+					: value.nextSibling
 						? slice.call(parentDom.childNodes)
 						: [value];
 			}
