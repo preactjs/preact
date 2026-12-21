@@ -102,6 +102,7 @@ export interface PreactElement extends preact.ContainerNode {
 
 	// Used to match DOM nodes to VNodes during hydration
 	readonly ownerDocument: Document;
+	readonly customElementRegistry?: CustomElementRegistry | null;
 	// Used to retarget a Document render to its root element
 	readonly documentElement?: PreactElement | null;
 
