@@ -609,16 +609,18 @@ function diffElementNodes(
 		// @ts-expect-error
 		parentDom = (nodeType == 'template' && dom.content) || dom;
 
-		if (nodeType == 'textarea' && newProps.defaultValue != NULL) {
-			excessDomChildren = NULL;
-		} else if (excessDomChildren) {
-			// A named form control can shadow firstChild.
-			value = parentDom.firstChild;
-			excessDomChildren = !value
-				? []
-				: nodeType == 'form' || value.nextSibling
-					? slice.call(parentDom.childNodes)
-					: [value];
+		if (excessDomChildren) {
+			if (nodeType == 'textarea' && newProps.defaultValue != NULL) {
+				excessDomChildren = NULL;
+			} else {
+				// A named form control can shadow firstChild.
+				value = parentDom.firstChild;
+				excessDomChildren = !value
+					? []
+					: nodeType == 'form' || value.nextSibling
+						? slice.call(parentDom.childNodes)
+						: [value];
+			}
 		}
 
 		// If we are in a situation where we are not hydrating but are using
