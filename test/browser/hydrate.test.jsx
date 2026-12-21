@@ -114,6 +114,25 @@ describe('hydrate()', () => {
 		expect(onClickSpy).toHaveBeenCalledOnce();
 	});
 
+	it('reuses all form children when a control shadows firstChild', () => {
+		scratch.innerHTML =
+			'<form><label>Name</label><input name="firstChild"></form>';
+		const form = scratch.firstChild;
+		const [label, input] = form.childNodes;
+
+		hydrate(
+			<form>
+				<label>Name</label>
+				<input name="firstChild" />
+			</form>,
+			scratch
+		);
+
+		expect(form.childNodes).to.have.length(2);
+		expect(form.childNodes[0]).to.equal(label);
+		expect(form.childNodes[1]).to.equal(input);
+	});
+
 	it('should skip comment nodes between dom nodes', () => {
 		scratch.innerHTML = '<p><i>0</i><!-- c --><b>1</b></p>';
 		hydrate(

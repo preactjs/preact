@@ -501,6 +501,14 @@ export function commitRoot(commitQueue, root, refQueue) {
 	});
 }
 
+function snapshotChildren(parent, type) {
+	const first = parent.firstChild;
+	// A named form control can shadow firstChild.
+	if (type == 'form' || (first && first.nextSibling))
+		return slice.call(parent.childNodes);
+	return first ? [first] : [];
+}
+
 /**
  * Diff two virtual nodes representing DOM element
  * @param {PreactElement} dom The DOM element representing the virtual nodes
@@ -613,7 +621,7 @@ function diffElementNodes(
 		excessDomChildren =
 			nodeType == 'textarea' && newProps.defaultValue != NULL
 				? NULL
-				: excessDomChildren && slice.call(parentDom.childNodes);
+				: excessDomChildren && snapshotChildren(parentDom, nodeType);
 
 		// If we are in a situation where we are not hydrating but are using
 		// existing DOM (e.g. replaceNode) we should read the existing DOM
