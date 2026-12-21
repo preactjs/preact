@@ -64,11 +64,13 @@ export function setProperty(dom, name, value, oldValue, namespace) {
 			}
 		}
 	} else if (name[0] == 'o' && name[1] == 'n') {
-		let update = eventListeners[name];
-		if (!update) {
-			if (typeof value != 'function') return;
-			update = eventListeners[name] = createEventListener(name);
+		if (typeof value != 'function') {
+			if (typeof oldValue != 'function') return;
+			value = NULL;
 		}
+		const update =
+			eventListeners[name] ||
+			(eventListeners[name] = createEventListener(name));
 		update(dom, value);
 	} else {
 		if (namespace == SVG_NAMESPACE) {
@@ -137,15 +139,11 @@ function createEventListener(name) {
 
 	return (dom, value) => {
 		const previous = dom[slot];
-		if (typeof value == 'function') {
-			dom[slot] = value;
-			if (!previous) {
-				dom[attached] = eventClock;
-				dom.addEventListener(name, proxy, useCapture);
-			}
-		} else if (previous) {
-			dom.removeEventListener(name, proxy, useCapture);
-			dom[slot] = NULL;
+		dom[slot] = value;
+		if (!value) dom.removeEventListener(name, proxy, useCapture);
+		else if (!previous) {
+			dom[attached] = eventClock;
+			dom.addEventListener(name, proxy, useCapture);
 		}
 	};
 }
