@@ -309,6 +309,20 @@ describe('render()', () => {
 		expect(scratch.innerHTML).to.equal('<b translate="yes">Bold</b>');
 	});
 
+	it('ignores a form control named is when creating its siblings', () => {
+		render(
+			<form>
+				<input name="is" />
+				<button>ok</button>
+			</form>,
+			scratch
+		);
+
+		expect(scratch.firstChild.lastChild.outerHTML).to.equal(
+			'<button>ok</button>'
+		);
+	});
+
 	it('should support the form attribute', () => {
 		render(
 			<div>
