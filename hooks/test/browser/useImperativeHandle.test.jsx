@@ -34,28 +34,23 @@ describe('useImperativeHandle', () => {
 		expect(ref.current.test()).to.equal('test');
 	});
 
-	it('Calls ref unmounting function', () => {
-		let ref;
-		const unmount = vi.fn();
+	it('only calls the ref cleanup function when one is returned', () => {
+		const handle = { test: () => 'test' };
+		const cleanup = vi.fn();
+		const ref = vi.fn(() => cleanup);
 
 		function Comp() {
-			useImperativeHandle(
-				r => {
-					ref = r;
-					return unmount;
-				},
-				() => ({ test: () => 'test' }),
-				[]
-			);
+			useImperativeHandle(ref, () => handle, []);
 			return <p>Test</p>;
 		}
 
 		render(<Comp />, scratch);
-		expect(ref).to.have.property('test');
-		expect(ref.test()).to.equal('test');
+		expect(ref).toHaveBeenCalledExactlyOnceWith(handle);
+		expect(cleanup).not.toHaveBeenCalled();
+
 		render(null, scratch);
-		expect(unmount).toHaveBeenCalledOnce();
-		expect(ref).to.equal(null);
+		expect(cleanup).toHaveBeenCalledOnce();
+		expect(ref).toHaveBeenCalledOnce();
 	});
 
 	it('calls createHandle after every render by default', () => {
