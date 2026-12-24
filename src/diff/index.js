@@ -577,13 +577,17 @@ function diffElementNodes(
 			return doc.createTextNode(newProps);
 		}
 
-		// Without `is`, the parent doubles as the creation options so its
-		// `customElementRegistry` (scoped registries on shadow roots/elements) is
-		// inherited. The spec throws when `is` and a registry are both passed.
+		// Only pass on a scoped registry. `parentDom` itself can't be the options,
+		// as its `is` would be read too and the spec throws when both are passed.
 		dom = doc.createElementNS(
 			namespace,
 			nodeType,
-			newProps.is ? newProps : parentDom
+			newProps.is
+				? newProps
+				: (value = parentDom.customElementRegistry) &&
+					  value != doc.customElementRegistry
+					? { customElementRegistry: value }
+					: UNDEFINED
 		);
 
 		// we are creating a new node, so we can assume this is a new subtree (in
@@ -609,11 +613,18 @@ function diffElementNodes(
 		// @ts-expect-error
 		parentDom = (nodeType == 'template' && dom.content) || dom;
 
-		// If excessDomChildren was not null, repopulate it with the current element's children:
-		excessDomChildren =
-			nodeType == 'textarea' && newProps.defaultValue != NULL
-				? NULL
-				: excessDomChildren && slice.call(parentDom.childNodes);
+		if (excessDomChildren) {
+			if (nodeType == 'textarea' && newProps.defaultValue != NULL) {
+				excessDomChildren = NULL;
+			} else {
+				value = parentDom.firstChild;
+				excessDomChildren = !value
+					? []
+					: value.nextSibling
+						? slice.call(parentDom.childNodes)
+						: [value];
+			}
+		}
 
 		// If we are in a situation where we are not hydrating but are using
 		// existing DOM (e.g. replaceNode) we should read the existing DOM
