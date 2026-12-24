@@ -39,6 +39,17 @@ const signalValidMissingAriaRole = (
 	<button role={createSignal('presentation' as const)} />
 );
 
+const focusgroup = (
+	<div focusgroup="toolbar inline wrap">
+		<button focusgroupstart>First</button>
+	</div>
+);
+
+// @ts-expect-error focusgroup must be a string of space-separated tokens
+const invalidFocusgroup = <div focusgroup={true} />;
+// @ts-expect-error focusgroupstart is a boolean attribute
+const invalidFocusgroupstart = <button focusgroupstart="true" />;
+
 // More complex role tests w/ unions
 
 const aWithHrefValid = <a href="foo" role="button"></a>;
