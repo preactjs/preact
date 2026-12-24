@@ -131,9 +131,9 @@ export function setProperty(dom, name, value, oldValue, namespace) {
 		// amount of exceptions would cost too many bytes. On top of
 		// that other frameworks generally stringify `false`.
 
+		// Never serialize functions as attribute values.
 		if (value == NULL || (value === false && name[4] != '-')) {
 			dom.removeAttribute(name);
-			// Never serialize functions as attribute values.
 		} else if (typeof value != 'function') {
 			dom.setAttribute(name, name == 'popover' && value == true ? '' : value);
 		}
@@ -157,14 +157,14 @@ function createEventProxy(name) {
 			eventHandler = eventHandler[name];
 			if (e[EVENT_DISPATCHED] == NULL) {
 				e[EVENT_DISPATCHED] = eventClock++;
-			}
 
-			// When `e[EVENT_DISPATCHED]` is smaller than the time when the targeted event
-			// listener was attached we know we have bubbled up to an element that was added
-			// during patching the DOM.
-			if (!(e[EVENT_DISPATCHED] < this._attached[name])) {
-				return eventHandler(options.event ? options.event(e) : e);
+				// When `e[EVENT_DISPATCHED]` is smaller than the time when the targeted event
+				// listener was attached we know we have bubbled up to an element that was added
+				// during patching the DOM.
+			} else if (e[EVENT_DISPATCHED] < this._attached[name]) {
+				return;
 			}
+			return eventHandler(options.event ? options.event(e) : e);
 		}
 	};
 }

@@ -429,7 +429,9 @@ export function diff(
 			});
 
 			if (!(e && e.then)) markAsForce(newVNode);
-			if ((tmp = oldVNode._component)) {
+			// When the instance already took over newVNode it may have been unmounted
+			// during this diff, don't put it back.
+			if ((tmp = oldVNode._component) && tmp._vnode != newVNode) {
 				(newVNode._component = tmp)._vnode = newVNode;
 			}
 			options._catchError(e, newVNode, oldVNode);
