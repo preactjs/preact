@@ -577,17 +577,16 @@ function diffElementNodes(
 			return doc.createTextNode(newProps);
 		}
 
-		// Without `is`, the parent doubles as the creation options so its
-		// `customElementRegistry` (scoped registries on shadow roots/elements) is
-		// inherited. The spec throws when `is` and a registry are both passed.
-		// Chrome 137/138 can expose a `null` registry but throw when it's passed.
+		// Only pass on a scoped registry. `parentDom` itself can't be the options,
+		// as its `is` would be read too and the spec throws when both are passed.
 		dom = doc.createElementNS(
 			namespace,
 			nodeType,
 			newProps.is
 				? newProps
-				: parentDom.customElementRegistry
-					? parentDom
+				: (value = parentDom.customElementRegistry) &&
+					  value != doc.customElementRegistry
+					? { customElementRegistry: value }
 					: UNDEFINED
 		);
 

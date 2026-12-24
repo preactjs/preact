@@ -2701,6 +2701,49 @@ describe('render()', () => {
 			expect(scratch.innerHTML).to.equal('<div><p>Hello</p></div>');
 		});
 
+		it('creates children of a form with a control named `is`', () => {
+			const App = ({ more }) => (
+				<form>
+					<input name="is" />
+					{more && <p>Hello</p>}
+				</form>
+			);
+
+			render(<App />, scratch);
+			render(<App more />, scratch);
+			expect(scratch.innerHTML).to.equal(
+				'<form><input name="is"><p>Hello</p></form>'
+			);
+		});
+
+		it.skipIf(
+			typeof CustomElementRegistry == 'undefined' ||
+				!('initialize' in CustomElementRegistry.prototype)
+		)(
+			'inherits the scoped registry from a form with a control named `is`',
+			() => {
+				const registry = new CustomElementRegistry();
+				const host = document.createElement('div');
+				scratch.appendChild(host);
+				const root = host.attachShadow({
+					mode: 'open',
+					customElementRegistry: registry
+				});
+				const App = ({ more }) => (
+					<form>
+						<input name="is" />
+						{more && <p>Hello</p>}
+					</form>
+				);
+
+				render(<App />, root);
+				render(<App more />, root);
+				expect(root.querySelector('p').customElementRegistry).to.equal(
+					registry
+				);
+			}
+		);
+
 		it('falls back to the global document for containers without an ownerDocument', () => {
 			// A fake container like `createRootFragment()` from preact-root-fragment
 			const container = {
