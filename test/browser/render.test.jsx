@@ -2660,6 +2660,47 @@ describe('render()', () => {
 			expect(div.firstChild.customElementRegistry).to.equal(registry);
 		});
 
+		it('renders when the browser rejects the null registry of the parent', () => {
+			// Chrome 137/138 can expose `null` on every element while rejecting it
+			// as a creation option
+			const proto = Element.prototype;
+			const descriptor = Object.getOwnPropertyDescriptor(
+				proto,
+				'customElementRegistry'
+			);
+			const { createElementNS } = Document.prototype;
+			const spy = vi
+				.spyOn(document, 'createElementNS')
+				.mockImplementation(function (ns, type, options) {
+					if (options && options.customElementRegistry === null) {
+						throw new TypeError('Failed to convert value');
+					}
+					return createElementNS.call(this, ns, type);
+				});
+			Object.defineProperty(proto, 'customElementRegistry', {
+				configurable: true,
+				value: null
+			});
+
+			try {
+				render(
+					<div>
+						<p>Hello</p>
+					</div>,
+					scratch
+				);
+			} finally {
+				spy.mockRestore();
+				if (descriptor) {
+					Object.defineProperty(proto, 'customElementRegistry', descriptor);
+				} else {
+					delete proto.customElementRegistry;
+				}
+			}
+
+			expect(scratch.innerHTML).to.equal('<div><p>Hello</p></div>');
+		});
+
 		it('falls back to the global document for containers without an ownerDocument', () => {
 			// A fake container like `createRootFragment()` from preact-root-fragment
 			const container = {
