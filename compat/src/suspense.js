@@ -20,9 +20,12 @@ function initSuspenseHooks() {
 			while ((vnode = vnode._parent)) {
 				if ((component = vnode._component) && component._childDidSuspend) {
 					// A component that suspends before ever committing has no state
-					// worth keeping; mounted ones keep their hooks while parked.
-					if (oldVNode && !oldVNode._component)
+					// or effects worth keeping; mounted ones keep their hooks while
+					// parked. Classes keep the componentDidMount they queued.
+					if (oldVNode && !oldVNode._component && newVNode._component.__hooks) {
 						newVNode._component.__hooks = UNDEFINED;
+						newVNode._component._renderCallbacks = [];
+					}
 					// Don't call oldCatchError if we found a Suspense
 					return component._childDidSuspend(error, newVNode);
 				}
