@@ -36,6 +36,13 @@ import { setProperty } from './props';
  * @typedef {import('../internal').Ref<T>} Ref<T>
  */
 
+function markAsForce(vnode) {
+	if (vnode) {
+		if (vnode._component) vnode._component._bits |= COMPONENT_FORCE;
+		if (vnode._children) vnode._children.some(markAsForce);
+	}
+}
+
 /**
  * Diff two virtual nodes and apply proper changes to the DOM
  * @param {PreactElement} parentDom The parent of the DOM element
@@ -142,9 +149,9 @@ export function diff(
 
 				if (!c.state) c.state = {};
 				c._globalContext = globalContext;
-				c._bits |= COMPONENT_DIRTY;
 				c._renderCallbacks = [];
 				c._stateCallbacks = [];
+				c._bits |= COMPONENT_DIRTY;
 			}
 
 			if (isClassComponent) {
@@ -251,11 +258,10 @@ export function diff(
 
 			// Function components re-render until they stop calling setState
 			// during render (see #2553), class components render exactly once.
-			const renderHook = options._render;
 			let remaining = isClassComponent ? 1 : 25;
 			do {
 				c._bits &= ~COMPONENT_DIRTY;
-				if (renderHook) renderHook(newVNode);
+				if (options._render) options._render(newVNode);
 				tmp = c.render(c.props, (c.state = c._nextState), c.context);
 			} while (c._bits & COMPONENT_DIRTY && --remaining);
 
@@ -423,6 +429,8 @@ export function diff(
 			});
 
 			if (!(e && e.then)) markAsForce(newVNode);
+			// When the instance already took over newVNode it may have been unmounted
+			// during this diff, don't put it back.
 			if ((tmp = oldVNode._component) && tmp._vnode != newVNode) {
 				(newVNode._component = tmp)._vnode = newVNode;
 			}
@@ -464,13 +472,6 @@ function rangeEnd(start, nodes) {
 			}
 			if (nodes) nodes.push(start);
 		}
-	}
-}
-
-function markAsForce(vnode) {
-	if (vnode) {
-		if (vnode._component) vnode._component._bits |= COMPONENT_FORCE;
-		if (vnode._children) vnode._children.some(markAsForce);
 	}
 }
 

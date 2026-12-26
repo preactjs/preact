@@ -29,7 +29,7 @@ export function createElement(type, props, children) {
 		normalizedProps.children = length > 3 ? slice.call(arguments, 2) : children;
 	}
 
-	return createVNode(type, normalizedProps, key, ref, NULL);
+	return createVNode(type, normalizedProps, key, ref);
 }
 
 /**
@@ -62,8 +62,7 @@ export function cloneElement(vnode, props, children) {
 		vnode.type,
 		normalizedProps,
 		key !== UNDEFINED ? key : vnode.key,
-		ref !== UNDEFINED ? ref : vnode.ref,
-		NULL
+		ref !== UNDEFINED ? ref : vnode.ref
 	);
 }
 
