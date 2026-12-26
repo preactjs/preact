@@ -509,6 +509,64 @@ describe('useId', () => {
 		);
 	});
 
+	describe('with a mask on the root vnode', () => {
+		const Id = () => <span>{useId()}</span>;
+		const Ids = () => (
+			<Fragment>
+				<Id />
+				<Id />
+			</Fragment>
+		);
+		const roots = {
+			component: [() => <Ids />, '<span>a-P0-0</span><span>a-P0-1</span>'],
+			element: [
+				() => (
+					<div>
+						<Id />
+						<Id />
+					</div>
+				),
+				'<div><span>a-P0-0</span><span>a-P0-1</span></div>'
+			],
+			Fragment: [
+				() => (
+					<Fragment>
+						<Id />
+						<Id />
+					</Fragment>
+				),
+				'<span>a-P0-0</span><span>a-P0-1</span>'
+			]
+		};
+
+		function masked(root, prefix) {
+			const vnode = root();
+			vnode._mask = [prefix, 0];
+			return vnode;
+		}
+
+		for (const [kind, [root, html]] of Object.entries(roots)) {
+			it(`should start ids with the mask of a ${kind} root and hydrate them`, () => {
+				expect(rts(masked(root, 'a-P0'))).to.equal(html);
+
+				scratch.innerHTML = html;
+				hydrate(masked(root, 'a-P0'), scratch);
+				expect(scratch.innerHTML).to.equal(html);
+			});
+		}
+
+		it('should keep ids apart across roots with different masks', () => {
+			const other = setupScratch('other');
+			render(masked(roots.component[0], 'a-P0'), scratch);
+			render(masked(roots.component[0], 'b-P0'), other);
+			expect(scratch.innerHTML).to.equal(roots.component[1]);
+			expect(other.innerHTML).to.equal(
+				'<span>b-P0-0</span><span>b-P0-1</span>'
+			);
+			teardown(other);
+		});
+	});
+
 	it('should not crash for rendering null after a non-null render', () => {
 		const Id = () => {
 			const id = useId();

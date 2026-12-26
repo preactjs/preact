@@ -407,7 +407,10 @@ export function useId() {
 	// components, as their vnodes get replaced.
 	while (!state._value) {
 		const owner = vnode._component || vnode;
-		const mask = owner._mask || (!vnode._parent && (owner._mask = ['P0', 0]));
+		const mask =
+			owner._mask ||
+			(owner._mask = vnode._mask) ||
+			(!vnode._parent && (owner._mask = ['P0', 0]));
 		if (mask) state._value = mask[0] + '-' + mask[1]++;
 		vnode = vnode._parent;
 	}
