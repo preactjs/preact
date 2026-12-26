@@ -1594,6 +1594,8 @@ export interface HTMLAttributes<RefType extends EventTarget = EventTarget>
 		| 'send'
 		| undefined
 	>;
+	focusgroup?: Signalish<string | undefined>;
+	focusgroupstart?: Signalish<boolean | undefined>;
 	exportparts?: Signalish<string | undefined>;
 	hidden?: Signalish<boolean | 'hidden' | 'until-found' | undefined>;
 	id?: Signalish<string | undefined>;
