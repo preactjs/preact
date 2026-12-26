@@ -235,7 +235,7 @@ export function diff(
 					// Skip over the retained subtree without traversing it; the
 					// `result` branch in diffChildren picks this up as the next
 					// oldDom.
-					oldDom = getDomSibling(oldVNode);
+					if (oldVNode._dom) oldDom = getDomSibling(oldVNode);
 
 					break outer;
 				}

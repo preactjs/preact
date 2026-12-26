@@ -366,7 +366,7 @@ function constructNewChildrenArray(
 		for (i = 0; i < oldChildrenLength; i++) {
 			oldVNode = oldChildren[i];
 			if (oldVNode && !(oldVNode._flags & MATCHED)) {
-				if (oldVNode._dom == oldDom) {
+				if (oldDom && oldVNode._dom == oldDom) {
 					oldDom = getDomSibling(oldVNode);
 				}
 
