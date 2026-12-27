@@ -116,38 +116,42 @@ options.unmount = vnode => {
 	if (oldBeforeUnmount) oldBeforeUnmount(vnode);
 
 	const c = vnode._component;
-	if (c && c.__hooks) {
-		let hasErrored, errorParent;
-		c.__hooks._list.some(s => {
-			try {
-				// Layout cleanups have to run before the new DOM is in place, so
-				// they stay in the commit phase (see #1886). Passive cleanups run
-				// after paint, before any new passive effect (see #4299), with
-				// `_passive` repurposed to hold the error-routing component.
-				if (s._passive && s._cleanup) {
-					if (errorParent === undefined) {
-						errorParent = vnode._parent;
-						while (
-							errorParent &&
-							!(errorParent._component && errorParent._component._parentDom)
-						) {
-							errorParent = errorParent._parent;
-						}
-						errorParent = errorParent && errorParent._component;
-					}
-					s._passive = errorParent;
-					afterPaint(unmountCleanups.push(s));
-				} else {
-					invokeCleanup(s);
-				}
-			} catch (e) {
-				hasErrored = e;
-			}
-		});
-		c.__hooks = undefined;
-		if (hasErrored) options._catchError(hasErrored, c._vnode);
-	}
+	if (c && c.__hooks) cleanupHooks(vnode, c);
 };
+
+// Kept out of options.unmount: its closures would allocate a scope for every
+// removed vnode, also the ones without hooks.
+function cleanupHooks(vnode, c) {
+	let hasErrored, errorParent;
+	c.__hooks._list.some(s => {
+		try {
+			// Layout cleanups have to run before the new DOM is in place, so
+			// they stay in the commit phase (see #1886). Passive cleanups run
+			// after paint, before any new passive effect (see #4299), with
+			// `_passive` repurposed to hold the error-routing component.
+			if (s._passive && s._cleanup) {
+				if (errorParent === undefined) {
+					errorParent = vnode._parent;
+					while (
+						errorParent &&
+						!(errorParent._component && errorParent._component._parentDom)
+					) {
+						errorParent = errorParent._parent;
+					}
+					errorParent = errorParent && errorParent._component;
+				}
+				s._passive = errorParent;
+				afterPaint(unmountCleanups.push(s));
+			} else {
+				invokeCleanup(s);
+			}
+		} catch (e) {
+			hasErrored = e;
+		}
+	});
+	c.__hooks = undefined;
+	if (hasErrored) options._catchError(hasErrored, c._vnode);
+}
 
 /**
  * Get the state of the next hook of the currentComponent
