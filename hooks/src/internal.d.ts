@@ -45,7 +45,7 @@ export interface Component extends Omit<
 
 export interface VNode extends Omit<PreactVNode, '_component'> {
 	_mask?: [string, number];
-	_component?: Component; // Override with our specific Component type
+	_component: Component | null;
 }
 
 export type HookState =

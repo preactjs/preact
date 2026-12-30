@@ -14,8 +14,7 @@
     "src/**/*",
     "hooks/src/**/*",
     "compat/**/*.d.ts",
-    "jsx-runtime/**/*.d.ts",
-    "types/**/*.d.ts"
+    "jsx-runtime/**/*.d.ts"
   ],
   "exclude": ["**/node_modules/**", "node_modules"]
 }

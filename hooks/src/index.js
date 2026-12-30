@@ -307,10 +307,7 @@ export function useImperativeHandle(ref, createHandle, args) {
 		() => {
 			if (typeof ref == 'function') {
 				const result = ref(createHandle());
-				return () => {
-					ref(null);
-					if (typeof result == 'function') result();
-				};
+				return typeof result == 'function' ? result : () => ref(null);
 			} else if (ref) {
 				ref.current = createHandle();
 				return () => (ref.current = null);

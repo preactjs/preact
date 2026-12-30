@@ -382,7 +382,7 @@ function constructNewChildrenArray(
  * @param {VNode} parentVNode
  * @param {PreactElement} oldDom
  * @param {PreactElement} parentDom
- * @param {boolean} isMounting
+ * @param {boolean} [isMounting]
  * @returns {PreactElement}
  */
 function insert(parentVNode, oldDom, parentDom, isMounting) {
@@ -401,7 +401,7 @@ function insert(parentVNode, oldDom, parentDom, isMounting) {
 					// children's _parent pointer to point to the newVNode (parentVNode
 					// here).
 					child._parent = parentVNode;
-					oldDom = insert(child, oldDom, parentDom, false);
+					oldDom = insert(child, oldDom, parentDom);
 				}
 			}
 		}

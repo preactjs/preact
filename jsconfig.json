@@ -1,18 +1,18 @@
 {
   "compilerOptions": {
-    "baseUrl": ".",
     "checkJs": true,
+    "strict": false,
     "jsx": "react",
     "jsxFactory": "createElement",
     "jsxFragmentFactory": "Fragment",
     "lib": ["dom", "es5"],
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "paths": {
       "preact": ["."],
       "preact/*": ["./*"]
     },
-    "target": "es5",
+    "target": "es2015",
     "noEmit": true,
     "skipLibCheck": false,
     "types": ["vitest/globals"]

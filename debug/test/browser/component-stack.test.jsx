@@ -1,8 +1,13 @@
 import { createElement, render, Component, options } from 'preact';
 import { useState } from 'preact/hooks';
 import { setupRerender } from 'preact/test-utils';
-import { captureOwnerStack, getCurrentVNode } from 'preact/debug';
+import {
+	captureOwnerStack,
+	getCurrentVNode,
+	getOwnerStack
+} from 'preact/debug';
 import { vi } from 'vitest';
+import { cdp } from 'vitest/browser';
 import { setupScratch, teardown } from '../../../test/_util/helpers';
 
 describe('component stack', () => {
@@ -84,6 +89,31 @@ describe('component stack', () => {
 		expect(lines[0].indexOf('tr') > -1).to.equal(true);
 		expect(lines[1].indexOf('Thrower') > -1).to.equal(true);
 		expect(lines[2].indexOf('Bar') > -1).to.equal(true);
+	});
+
+	it('should keep the owner stack of a cached child without retaining props', async () => {
+		let child, data;
+
+		function Owner({ value }) {
+			data = new WeakRef(value);
+			child = <span />;
+			return null;
+		}
+
+		function Parent() {
+			return (
+				<Owner value={{}} __source={{ fileName: 'App.jsx', lineNumber: 7 }} />
+			);
+		}
+
+		render(<Parent />, scratch);
+		render(null, scratch);
+		await cdp().send('HeapProfiler.collectGarbage');
+
+		expect(data.deref()).to.equal(undefined);
+		expect(getOwnerStack(child)).to.equal(
+			'  in span\n  in Owner (at App.jsx:7)\n  in Parent\n'
+		);
 	});
 
 	it('should capture the owner stack during render and return null otherwise', () => {
