@@ -513,6 +513,18 @@ describe('act', () => {
 				expect(renderBrokenEffect).to.throw('BrokenEffect effect');
 			});
 
+			it('should rethrow the exception when the callback is async', async () => {
+				let err;
+				try {
+					await act(async () => {
+						render(<BrokenEffect />, scratch);
+					});
+				} catch (e) {
+					err = e;
+				}
+				expect(err && err.message).to.equal('BrokenEffect effect');
+			});
+
 			it('should not affect state updates in future renders', () => {
 				try {
 					renderBrokenEffect();
