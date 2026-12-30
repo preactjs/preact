@@ -1334,5 +1334,65 @@ describe('Lifecycle methods', () => {
 			rerender();
 			expect(scratch.textContent).to.equal('AD');
 		});
+
+		it('should not reuse a component that unmounted itself before throwing', () => {
+			let parent;
+			let swap = false;
+			let swapped = false;
+			let id = 0;
+			const log = [];
+
+			class Child extends Component {
+				constructor(props) {
+					super(props);
+					this.id = ++id;
+				}
+				componentWillReceiveProps() {
+					if (swap) {
+						// Unmounts this component while it is being diffed
+						swapped = true;
+						parent.setState({});
+						rerender();
+					}
+				}
+				componentDidMount() {
+					log.push('mount ' + this.id);
+				}
+				componentWillUnmount() {
+					log.push('unmount ' + this.id);
+				}
+				render() {
+					return <p>{this.id}</p>;
+				}
+			}
+			function Thrower() {
+				throw new Error('replacement failed');
+			}
+			class Parent extends Component {
+				render() {
+					parent = this;
+					return swapped ? <Thrower /> : <Child />;
+				}
+			}
+
+			render(<Parent />, scratch);
+			expect(log).to.deep.equal(['mount 1']);
+
+			swap = true;
+			expect(() => render(<Parent />, scratch)).to.throw('replacement failed');
+			expect(log).to.deep.equal(['mount 1', 'unmount 1']);
+
+			swap = swapped = false;
+			render(<Parent />, scratch);
+			expect(log).to.deep.equal(['mount 1', 'unmount 1', 'mount 2']);
+
+			render(null, scratch);
+			expect(log).to.deep.equal([
+				'mount 1',
+				'unmount 1',
+				'mount 2',
+				'unmount 2'
+			]);
+		});
 	});
 });

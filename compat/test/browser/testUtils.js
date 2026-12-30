@@ -7,9 +7,9 @@ export function getSymbol(name, fallback) {
 	let out = fallback;
 
 	try {
-		// eslint-disable-next-line
 		if (
 			Function.prototype.toString
+				// oxlint-disable-next-line no-eval
 				.call((0, eval)('Symbol.for'))
 				.match(/\[native code\]/)
 		) {

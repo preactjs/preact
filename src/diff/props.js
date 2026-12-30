@@ -88,7 +88,7 @@ export function setProperty(dom, name, value, oldValue, namespace) {
 			// Only names starting with an uppercase letter are lowercased, so
 			// camelCase custom events keep their casing: `onionChange` -> `ionChange`.
 			name = name.slice(2);
-			if (name[0] < 'a') name = name.toLowerCase();
+			if (name < 'a') name = name.toLowerCase();
 
 			if (value) {
 				dom.addEventListener(name, proxy, useCapture);
@@ -132,11 +132,10 @@ export function setProperty(dom, name, value, oldValue, namespace) {
 		// that other frameworks generally stringify `false`.
 
 		// Never serialize functions as attribute values.
-		if (typeof value == 'function') return;
-		if (value != NULL && (value !== false || name[4] == '-')) {
-			dom.setAttribute(name, name == 'popover' && value == true ? '' : value);
-		} else {
+		if (value == NULL || (value === false && name[4] != '-')) {
 			dom.removeAttribute(name);
+		} else if (typeof value != 'function') {
+			dom.setAttribute(name, name == 'popover' && value == true ? '' : value);
 		}
 	}
 }

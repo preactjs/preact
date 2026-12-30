@@ -6,14 +6,14 @@
 			simple,
 			i,
 			children = EMPTY_CHILDREN;
-		for (i = arguments.length; i-- > 2; ) stack.push(arguments[i]);
+		for (i = arguments.length; i-- > 2;) stack.push(arguments[i]);
 		if (attributes && null != attributes.children) {
 			if (!stack.length) stack.push(attributes.children);
 			delete attributes.children;
 		}
 		while (stack.length)
 			if ((child = stack.pop()) && void 0 !== child.pop)
-				for (i = child.length; i--; ) stack.push(child[i]);
+				for (i = child.length; i--;) stack.push(child[i]);
 			else {
 				if ('boolean' == typeof child) child = null;
 				if ((simple = 'function' != typeof nodeName))
@@ -206,7 +206,7 @@
 			vchildren = vnode.children;
 		if (null == props) {
 			props = out.__preactattr_ = {};
-			for (var a = out.attributes, i = a.length; i--; )
+			for (var a = out.attributes, i = a.length; i--;)
 				props[a[i].name] = a[i].value;
 		}
 		if (
@@ -328,15 +328,13 @@
 			if ((!attrs || null == attrs[name]) && null != old[name])
 				setAccessor(dom, name, old[name], (old[name] = void 0), isSvgMode);
 		for (name in attrs)
-			if (
-				!(
-					'children' === name ||
-					'innerHTML' === name ||
-					(name in old &&
-						attrs[name] ===
-							('value' === name || 'checked' === name ? dom[name] : old[name]))
-				)
-			)
+			if (!(
+				'children' === name ||
+				'innerHTML' === name ||
+				(name in old &&
+					attrs[name] ===
+						('value' === name || 'checked' === name ? dom[name] : old[name]))
+			))
 				setAccessor(dom, name, old[name], (old[name] = attrs[name]), isSvgMode);
 	}
 	function createComponent(Ctor, props, context) {

@@ -2,12 +2,6 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": ["**/dist/**", "benchmarks/**"],
   "rules": {
-    "camelcase": [
-      1,
-      {
-        "allow": ["__test__*", "unstable_*", "UNSAFE_*"]
-      }
-    ],
     "no-unused-vars": [
       2,
       {
@@ -17,20 +11,18 @@
       }
     ],
     "typescript/no-namespace": 0,
+    "typescript/no-unsafe-declaration-merging": 0,
+    "no-unused-expressions": 0,
     "no-constant-binary-expression": 0,
     "no-useless-catch": 0,
     "no-empty-pattern": 0,
     "prefer-rest-params": 0,
     "prefer-spread": 0,
     "no-cond-assign": 0,
-    "react/jsx-no-bind": 0,
     "react/no-danger": 0,
     "react/no-danger-with-children": 0,
-    "react/prefer-stateless-function": 0,
-    "react/sort-comp": 0,
     "jest/valid-expect": 0,
     "jest/no-disabled-tests": 0,
-    "jest/no-test-callback": 0,
     "jest/expect-expect": 0,
     "jest/no-standalone-expect": 0,
     "jest/no-export": 0,
