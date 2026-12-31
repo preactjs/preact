@@ -320,10 +320,15 @@ function initRenderTracking(value) {
 	if (!renderTrackingInitialized) {
 		renderTrackingInitialized = true;
 
+		const oldBeforeDiff = options._diff;
+		options._diff = vnode => {
+			if (oldBeforeDiff) oldBeforeDiff(vnode);
+			if (vnode._flags & MODE_HYDRATE) hydrationRoot = vnode;
+		};
+
 		const oldBeforeRender = options._render;
 		options._render = vnode => {
 			if (oldBeforeRender) oldBeforeRender(vnode);
-			if (vnode._flags & MODE_HYDRATE) hydrationRoot = vnode;
 			currentComponent = vnode._component;
 		};
 
