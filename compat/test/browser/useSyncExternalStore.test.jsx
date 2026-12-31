@@ -851,6 +851,30 @@ describe('useSyncExternalStore', () => {
 			expect(ref.current).toEqual(serverRenderedDiv);
 		});
 
+		it('uses server snapshot when the hydration root is a DOM element', async () => {
+			function App() {
+				const text = useSyncExternalStore(
+					() => () => {},
+					() => 'client',
+					() => 'server'
+				);
+				return <Text text={text} />;
+			}
+
+			const container = document.createElement('div');
+			container.innerHTML = '<div>server</div>';
+
+			await act(() => {
+				hydrate(
+					<div>
+						<App />
+					</div>,
+					container
+				);
+			});
+			assertLog(['server', 'client']);
+		});
+
 		it('regression test for facebook/react#23150', async () => {
 			const store = createExternalStore('Initial');
 
