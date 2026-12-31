@@ -2660,6 +2660,18 @@ describe('render()', () => {
 			expect(div.firstChild.customElementRegistry).to.equal(registry);
 		});
 
+		it('omits unused creation options', () => {
+			const spy = vi.spyOn(document, 'createElementNS');
+			try {
+				render(<div />, scratch);
+				expect(spy.mock.calls).to.deep.equal([
+					['http://www.w3.org/1999/xhtml', 'div']
+				]);
+			} finally {
+				spy.mockRestore();
+			}
+		});
+
 		it('renders when the browser rejects the null registry of the parent', () => {
 			// Chrome 137/138 can expose `null` on every element while rejecting it
 			// as a creation option
