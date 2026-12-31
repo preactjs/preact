@@ -580,16 +580,17 @@ function diffElementNodes(
 
 		// Only pass on a scoped registry. `parentDom` itself can't be the options,
 		// as its `is` would be read too and the spec throws when both are passed.
-		dom = doc.createElementNS(
-			namespace,
-			nodeType,
-			newProps.is
-				? newProps
-				: (value = parentDom.customElementRegistry) &&
-					  value != doc.customElementRegistry
-					? { customElementRegistry: value }
-					: UNDEFINED
-		);
+		value = newProps.is
+			? newProps
+			: (value = parentDom.customElementRegistry) &&
+				value != doc.customElementRegistry && {
+					customElementRegistry: value
+				};
+
+		// Omit unused options: Chrome is slower when passed an explicit `undefined`.
+		dom = value
+			? doc.createElementNS(namespace, nodeType, value)
+			: doc.createElementNS(namespace, nodeType);
 
 		// we are creating a new node, so we can assume this is a new subtree (in
 		// case we are hydrating), this deopts the hydrate
