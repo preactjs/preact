@@ -1,5 +1,6 @@
 import { Component, Fragment, createElement, options } from 'preact';
 import {
+	COMPONENT_DIRTY,
 	COMPONENT_FORCE,
 	MODE_HYDRATE,
 	REF_DETACHED,
@@ -155,7 +156,7 @@ function createSuspense() {
 		// Store and null _parentDom to prevent setState/forceUpdate from
 		// scheduling renders while suspended. Render would be a no-op anyway
 		// since process() checks _parentDom, but this avoids queue churn.
-		const originalParentDom = suspendingComponent._parentDom;
+		suspendingComponent._originalParentDom = suspendingComponent._parentDom;
 		suspendingComponent._parentDom = null;
 
 		const onSuspensionComplete = () => {
@@ -179,7 +180,8 @@ function createSuspense() {
 					// _globalContext, and a dead vnode can't be re-rendered.
 					if (suspended._globalContext) {
 						// Restore _parentDom before forceUpdate so render can proceed
-						suspended._parentDom = originalParentDom;
+						suspended._parentDom = suspended._originalParentDom;
+						suspended._bits &= ~COMPONENT_DIRTY;
 						suspended.forceUpdate();
 					}
 				}
