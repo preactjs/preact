@@ -119,9 +119,7 @@ options.unmount = vnode => {
 	if (c && c.__hooks) cleanupHooks(vnode, c);
 };
 
-// Kept out of options.unmount: its closures would allocate a scope for every
-// removed vnode, also the ones without hooks.
-function cleanupHooks(vnode, c) {
+const cleanupHooks = (vnode, c) => {
 	let hasErrored, errorParent;
 	c.__hooks._list.some(s => {
 		try {
@@ -151,7 +149,7 @@ function cleanupHooks(vnode, c) {
 	});
 	c.__hooks = undefined;
 	if (hasErrored) options._catchError(hasErrored, c._vnode);
-}
+};
 
 /**
  * Get the state of the next hook of the currentComponent
